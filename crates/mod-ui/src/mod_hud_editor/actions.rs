@@ -167,6 +167,21 @@ mod custom_touch_button_tests {
     }
 
     #[test]
+    fn touch_mapping_and_layer_actions_are_forwarded_to_the_host() {
+        let mut editor = HudEditor::new(&Hud {
+            cards: vec![ui::mod_hud::Card { id: "jump".into(), ..Default::default() }],
+            scale_range: Some([0.5, 2.0]),
+            ..Hud::default()
+        }).unwrap();
+        editor.action("hud.bind", &mut []).unwrap();
+        assert_eq!(editor.take_host_action().as_deref(), Some("hud.bind"));
+        editor.action("hud.swipe_left", &mut []).unwrap();
+        assert_eq!(editor.take_host_action().as_deref(), Some("hud.swipe_left"));
+        editor.action("hud.layer_add", &mut []).unwrap();
+        assert_eq!(editor.take_host_action().as_deref(), Some("hud.layer_add"));
+    }
+
+    #[test]
     fn add_action_respects_custom_button_slot_limit() {
         let cards = (0..22).map(|slot| ui::mod_hud::Card {
             id: format!("custom_{slot}"),
