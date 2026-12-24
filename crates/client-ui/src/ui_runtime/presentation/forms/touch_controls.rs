@@ -175,6 +175,46 @@ impl UiPresentationRuntime {
         }).collect()
     }
 
+    /// Resolves a completed swipe against the binding configured for its source control.
+    pub fn touch_swipe_binding(
+        &self,
+        hit_id: u16,
+        direction: semantic_input::TouchSwipeDirection,
+    ) -> Option<(Vec<u16>, Vec<u8>)> {
+        use launcher::menu::settings_options::touch_layout::TouchSwipeDirection as SavedDirection;
+        let name = match hit_id {
+            touch::JUMP => "jump", touch::SNEAK => "sneak", touch::SPRINT => "sprint",
+            touch::ATTACK => "attack", touch::USE => "use", touch::PERSPECTIVE => "perspective",
+            touch::HOTBAR_1 => "hotbar_1", touch::HOTBAR_2 => "hotbar_2",
+            touch::HOTBAR_3 => "hotbar_3", touch::HOTBAR_4 => "hotbar_4",
+            touch::HOTBAR_5 => "hotbar_5", touch::HOTBAR_6 => "hotbar_6",
+            touch::HOTBAR_7 => "hotbar_7", touch::HOTBAR_8 => "hotbar_8",
+            touch::HOTBAR_9 => "hotbar_9", touch::HOTBAR_PREVIOUS => "hotbar_previous",
+            touch::HOTBAR_NEXT => "hotbar_next", touch::MENU => "menu", touch::BACK => "back",
+            touch::INVENTORY => "inventory", touch::CHAT => "chat", touch::EMOTE => "emote",
+            touch::UTILITIES => "utilities", touch::DEBUG_OVERLAY => "debug_overlay",
+            touch::PLAYER_LIST => "player_list",
+            custom if touch::custom_button_slot(custom).is_some() =>
+                return self.screens.touch.saved.swipe_bindings(&format!("custom_{}", touch::custom_button_slot(hit_id)?))
+                    .iter().find(|entry| entry.direction == match direction {
+                        semantic_input::TouchSwipeDirection::Up => SavedDirection::Up,
+                        semantic_input::TouchSwipeDirection::Down => SavedDirection::Down,
+                        semantic_input::TouchSwipeDirection::Left => SavedDirection::Left,
+                        semantic_input::TouchSwipeDirection::Right => SavedDirection::Right,
+                    }).map(|entry| (entry.binding.keys.clone(), entry.binding.mouse_buttons.clone())),
+            _ => return None,
+        };
+        let saved_direction = match direction {
+            semantic_input::TouchSwipeDirection::Up => SavedDirection::Up,
+            semantic_input::TouchSwipeDirection::Down => SavedDirection::Down,
+            semantic_input::TouchSwipeDirection::Left => SavedDirection::Left,
+            semantic_input::TouchSwipeDirection::Right => SavedDirection::Right,
+        };
+        self.screens.touch.saved.swipe_bindings(name).iter()
+            .find(|entry| entry.direction == saved_direction)
+            .map(|entry| (entry.binding.keys.clone(), entry.binding.mouse_buttons.clone()))
+    }
+
     /// Sets on-screen touch control opacity as a bounded percentage (`15..=100`).
     pub(super) fn set_touch_controls_opacity(&mut self, percent: u8) -> bool {
         let opacity = TouchOpacityPercent(percent.clamp(
