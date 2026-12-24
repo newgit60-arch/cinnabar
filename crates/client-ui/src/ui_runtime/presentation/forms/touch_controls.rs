@@ -162,7 +162,9 @@ impl UiPresentationRuntime {
             let Some(entry) = entries.iter_mut().find(|entry| entry.direction == direction) else {
                 entries.push(launcher::menu::settings_options::touch_layout::TouchSwipeBinding {
                     direction,
-                    binding: Default::default(),
+                    binding: launcher::menu::settings_options::touch_layout::TouchBinding {
+                        keys: vec![key], ..Default::default()
+                    },
                 });
                 return state.saved.set_swipe_bindings(name, entries);
             };
