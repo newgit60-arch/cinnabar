@@ -373,12 +373,20 @@ impl UiPresentationRuntime {
             });
             // Convert the editor's per-card visibility toggles into the selected layer's
             // explicit visible set. Controls absent from the current mode remain visible.
-            let mut all_controls: Vec<String> = CONTROLS.iter().chain(UTILITY_ACTIONS)
-                .map(|(name, _)| (*name).to_owned()).collect();
-            all_controls.extend((0..custom_count).map(|slot| format!("custom_{slot}")));
-            all_controls.extend((0..self.screens.touch.mod_buttons.len()).map(|slot| format!("mod_{slot}")));
+            let mut all_controls: Vec<(String, String)> = CONTROLS.iter().chain(UTILITY_ACTIONS)
+                .map(|(name, _)| ((*name).to_owned(), (*name).to_owned())).collect();
+            all_controls.extend((0..custom_count).map(|slot| {
+                let name = format!("custom_{slot}");
+                (name.clone(), name)
+            }));
+            all_controls.extend((0..self.screens.touch.mod_buttons.len()).map(|slot| {
+                let layout_name = format!("mod_{slot}");
+                let card_name = mod_buttons::placement_name(&self.screens.touch.mod_buttons, &layout_name)
+                    .unwrap_or_else(|| layout_name.clone());
+                (layout_name, card_name)
+            }));
             let visible = all_controls.into_iter()
-                .filter(|name| !hidden_cards.contains(name))
+                .filter_map(|(layout_name, card_name)| (!hidden_cards.contains(&card_name)).then_some(layout_name))
                 .collect();
             layout.set_active_layer_visibility(visible);
             {
