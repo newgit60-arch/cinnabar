@@ -274,12 +274,12 @@ impl UiPresentationRuntime {
             .get(self.screens.touch.saved.active_layer()) else { return };
         let configured = layer.visibility_configured;
         let visible = layer.visible_controls.clone();
-        let mod_buttons = self.screens.touch.mod_buttons.clone();
+        let mod_buttons = self.screens.touch.buttons.clone();
         let Some(editor) = self.screens.touch.editor.as_mut() else { return };
         let hidden = editor.draft().cards.iter().filter_map(|card| {
-            let layout_name = mod_buttons.iter().enumerate().find_map(|(slot, _)| {
+            let layout_name = buttons.iter().enumerate().find_map(|(slot, _)| {
                 let name = format!("mod_{slot}");
-                (mod_buttons::placement_name(&mod_buttons, &name).as_deref() == Some(card.id.as_str()))
+                (mod_buttons::placement_name(&buttons, &name).as_deref() == Some(card.id.as_str()))
                     .then_some(name)
             }).unwrap_or_else(|| card.id.clone());
             (configured && !visible.contains(&layout_name)).then_some(card.id.clone())
