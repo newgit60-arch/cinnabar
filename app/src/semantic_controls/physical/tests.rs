@@ -1,6 +1,7 @@
 use super::{
     PendingDeviceFrame, TRANSLATED_GAMEPAD_BUTTONS, admits_input_mode, collect_raw_input,
     input_source_gates, keyboard_usage, mouse_button_code, route_semantic_input,
+    route_virtual_touch_look,
     touch_virtual_key, touch_virtual_mouse_button, virtual_touch_keyboard_mouse,
     routed_touch_presses, select_lowest_by_key,
 };
@@ -843,4 +844,21 @@ fn saved_touch_mapping_overrides_the_default_button_action() {
     let frame = virtual_touch_keyboard_mouse(&[contact], &targets).unwrap();
     assert_eq!(frame.keys, [0x04]);
     assert_eq!(frame.mouse_buttons, [3]);
+}
+
+#[test]
+fn explicit_touch_mapping_replaces_direct_action_but_keeps_drag_look() {
+    use semantic_input::touch;
+    let mut targets = SemanticTouchTargets::default();
+    targets.set_virtual_bindings([(touch::ATTACK, vec![0x04], vec![1])]);
+    let mut contacts = [TouchContact {
+        contact_id: 2,
+        activity_sequence: 1,
+        position: [0.5, 0.5],
+        delta: [0.1, 0.0],
+        hit_id: Some(touch::ATTACK),
+    }];
+    route_virtual_touch_look(&mut contacts, &targets);
+    assert_eq!(contacts[0].hit_id, Some(touch::LOOK_SURFACE));
+    assert_eq!(contacts[0].delta, [0.1, 0.0]);
 }
