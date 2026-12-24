@@ -247,6 +247,15 @@ impl UiPresentationRuntime {
             rect[3] as f32 * px,
         ])
     }
+    fn touch_editor_selected_control_name(&self) -> Option<String> {
+        let selected = self.screens.touch.editor.as_ref()?.selected_card_id()?;
+        self.screens.touch.mod_buttons.iter().enumerate().find_map(|(slot, _)| {
+            let layout_name = format!("mod_{slot}");
+            (mod_buttons::placement_name(&self.screens.touch.mod_buttons, &layout_name).as_deref() == Some(selected))
+                .then_some(layout_name)
+        }).or_else(|| Some(selected.to_owned()))
+    }
+
     /// Last painted editing action in window-logical coordinates for scripted captures.
     #[cfg(any(test, feature = "test-support"))]
     pub fn touch_editor_action_bounds(&self, action: &str) -> Option<[f32; 4]> {
@@ -278,9 +287,7 @@ impl UiPresentationRuntime {
             }
             "hud.layer_delete" => { self.screens.touch.saved.remove_active_layer(); }
             "hud.layer_switch" => {
-                if let Some(name) = self.screens.touch.editor.as_ref()
-                    .and_then(mod_ui::HudEditor::selected_card_id).map(str::to_owned)
-                {
+                if let Some(name) = self.touch_editor_selected_control_name() {
                     let count = self.screens.touch.saved.layers().len();
                     if count > 1 {
                         let active = self.screens.touch.saved.active_layer();
@@ -292,7 +299,7 @@ impl UiPresentationRuntime {
             _ => {}
         }
         if action == "hud.bind" || action.starts_with("hud.swipe_") {
-            let name = self.screens.touch.editor.as_ref()?.selected_card_id()?.to_owned();
+            let name = self.touch_editor_selected_control_name()?;
             let target = match action.as_str() {
                 "hud.bind" => name,
                 "hud.swipe_up" => format!("swipe:{name}:up"),
