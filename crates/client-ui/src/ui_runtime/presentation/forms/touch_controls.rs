@@ -161,6 +161,16 @@ impl UiPresentationRuntime {
         self.screens.touch.mapping_capture.take().is_some()
     }
 
+    /// Activates the current layer's configured destination when its switch control is pressed.
+    pub fn activate_touch_layer_for_control(&mut self, hit_id: u16) -> bool {
+        let Some(name) = touch_control_name(hit_id) else { return false };
+        let layout = &mut self.screens.touch.saved;
+        let Some(target) = layout.layers().get(layout.active_layer())
+            .filter(|layer| layer.switch_control.as_deref() == Some(name.as_str()))
+            .and_then(|layer| layer.switch_to) else { return false };
+        layout.set_active_layer(target)
+    }
+
     /// The explicitly configured per-control virtual key and mouse bindings.
     pub fn touch_virtual_bindings(&self) -> Vec<(u16, Vec<u16>, Vec<u8>, bool)> {
         self.screens.touch.saved.bindings().filter_map(|(name, binding)| {
@@ -423,6 +433,27 @@ impl UiPresentationRuntime {
             let held = id.is_some() && state.contacts.iter().any(|c| c.hit_id == id);
             data.set_global(format!("#touch_custom_{slot}_pressed"), Scalar::Bool(held));
         }
+        let active_layer = state.saved.layers().get(state.saved.active_layer());
+        for &(name, id) in CONTROLS.iter().chain(UTILITY_ACTIONS) {
+            let visible = active_layer.is_none_or(|layer| layer.visible_controls.is_empty()
+                || layer.visible_controls.iter().any(|entry| entry == name));
+            data.set_global(format!("#touch_layer_visible_{name}"), Scalar::Bool(visible));
+            let _ = id;
+        }
+        for (slot, button) in state.saved.custom_buttons().iter().enumerate() {
+            let name = format!("custom_{slot}");
+            let visible = active_layer.is_none_or(|layer| layer.visible_controls.is_empty()
+                || layer.visible_controls.iter().any(|entry| entry == &name));
+            data.set_global(format!("#touch_layer_visible_{name}"), Scalar::Bool(visible));
+        }
+        for (slot, button) in state.mod_buttons.iter().enumerate() {
+            let name = mod_buttons::placement_name(&state.mod_buttons, &format!("mod_{slot}"))
+                .unwrap_or_else(|| format!("mod_{slot}"));
+            let visible = active_layer.is_none_or(|layer| layer.visible_controls.is_empty()
+                || layer.visible_controls.iter().any(|entry| entry == &name));
+            data.set_global(format!("#touch_layer_visible_{name}"), Scalar::Bool(visible));
+            let _ = button;
+        }
         for (slot, button) in state.mod_buttons.iter().enumerate() {
             data.set_global(
                 mod_buttons::label_binding(slot),
@@ -642,6 +673,7 @@ fn layout_catalog(
             "size":["100%",14], "color":[1,1,1], "visible":false,
             "bindings":[{"binding_name":"#touch_editor_open","binding_name_override":"#visible"}]}}));
     }
+    install_layer_visibility_bindings(&mut layout);
     let bytes = serde_json::to_vec(&layout).expect("touch layout serializes");
     Catalog::from_files([
         ("ui/_global_variables.json", &b"{}"[..]),
@@ -688,6 +720,38 @@ fn region_bounds(
             max: normalized(right, bottom),
         },
     })
+}
+
+/// Adds data-driven visibility to every named touch control; hidden controls are also
+/// removed from the JSON-UI hit-test tree rather than merely made transparent.
+fn install_layer_visibility_bindings(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(object) => {
+            let control = object.get("$control").and_then(serde_json::Value::as_str)
+                .or_else(|| object.get("button_mappings").and_then(serde_json::Value::as_array)
+                    .and_then(|items| items.iter().find_map(|item| item["to_button_id"].as_str())));
+            if let Some(name) = control.and_then(|id| id.strip_prefix("cinnabar.touch.")) {
+                let binding = serde_json::json!({
+                    "binding_name": format!("#touch_layer_visible_{name}"),
+                    "binding_name_override": "#visible"
+                });
+                match object.get_mut("bindings").and_then(serde_json::Value::as_array_mut) {
+                    Some(bindings) => bindings.push(binding),
+                    None => { object.insert("bindings".into(), serde_json::json!([binding])); }
+                }
+            }
+            for child in object.values_mut() { install_layer_visibility_bindings(child); }
+        }
+        serde_json::Value::Array(items) => {
+            for child in items { install_layer_visibility_bindings(child); }
+        }
+        _ => {}
+    }
+}
+
+fn touch_control_name(hit_id: u16) -> Option<String> {
+    CONTROLS.iter().chain(UTILITY_ACTIONS).find_map(|(name, id)| (*id == hit_id).then(|| (*name).to_owned()))
+        .or_else(|| touch::custom_button_slot(hit_id).map(|slot| format!("custom_{slot}")))
 }
 
 /// Only permanent controls and mod buttons participate in saved placement and the editor.
