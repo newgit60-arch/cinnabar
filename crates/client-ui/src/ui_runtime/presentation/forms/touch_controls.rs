@@ -257,6 +257,10 @@ impl UiPresentationRuntime {
                     let slot = custom.strip_prefix("custom_")?.parse::<usize>().ok()?;
                     touch::custom_button(slot)?
                 }
+                custom if custom.starts_with("mod_") => {
+                    let slot = custom.strip_prefix("mod_")?.parse::<usize>().ok()?;
+                    touch::mod_button(slot)?
+                }
                 _ => return None,
             };
             Some((hit_id, binding.keys.clone(), binding.mouse_buttons.clone(), binding.toggle))
