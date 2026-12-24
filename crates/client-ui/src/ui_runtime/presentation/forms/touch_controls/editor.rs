@@ -327,6 +327,7 @@ impl UiPresentationRuntime {
                 Some((slot, card.editor_name().to_owned()))
             }).collect();
         let result = self.screens.touch.editor.as_mut()?.take_result()?;
+        let hidden_cards = result.hidden_cards.clone();
         let layout = result.saved.then(|| {
             // The editor owns custom-button creation/deletion; reconcile definitions before
             // applying the same transaction's geometry so ids, mappings and placements agree.
@@ -353,6 +354,16 @@ impl UiPresentationRuntime {
                         .iter()
                         .any(|placement| placement.id == name)
             });
+            // Convert the editor's per-card visibility toggles into the selected layer's
+            // explicit visible set. Controls absent from the current mode remain visible.
+            let mut all_controls: Vec<String> = CONTROLS.iter().chain(UTILITY_ACTIONS)
+                .map(|(name, _)| (*name).to_owned()).collect();
+            all_controls.extend((0..custom_count).map(|slot| format!("custom_{slot}")));
+            all_controls.extend((0..self.screens.touch.mod_buttons.len()).map(|slot| format!("mod_{slot}")));
+            let visible = all_controls.into_iter()
+                .filter(|name| !hidden_cards.contains(name))
+                .collect();
+            layout.set_active_layer_visibility(visible);
             {
                 for placement in result.placements {
                     if let Some(position) = placement.position {
