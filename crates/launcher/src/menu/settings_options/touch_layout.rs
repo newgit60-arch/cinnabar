@@ -12,10 +12,72 @@ const SCALE_UNITS: f32 = 1_000.;
 /// Mod button placements kept for mods that are not loaded, beyond which later names drop.
 const MAX_MOD_PLACEMENTS: usize = 64;
 
-/// Only explicit placements are stored; an empty map retains the authored touch layout.
+/// Only explicit placements and bindings are stored; omitted entries retain authored defaults.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct TouchLayout {
+    placements: BTreeMap<String, Placement>,
+    bindings: BTreeMap<String, TouchBinding>,
+}
+
+/// A virtual button may emit several ordinary keyboard and mouse controls.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct TouchLayout(BTreeMap<String, Placement>);
+#[serde(default)]
+pub struct TouchBinding {
+    pub keys: Vec<u16>,
+    pub mouse_buttons: Vec<u8>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VersionedLayout {
+    #[serde(default)]
+    placements: BTreeMap<String, Placement>,
+    #[serde(default)]
+    bindings: BTreeMap<String, TouchBinding>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredLayout {
+    Versioned(VersionedLayout),
+    Legacy(BTreeMap<String, Placement>),
+}
+
+impl Serialize for TouchLayout {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        #[derive(Serialize)]
+        struct Stored<'a> {
+            placements: &'a BTreeMap<String, Placement>,
+            bindings: &'a BTreeMap<String, TouchBinding>,
+        }
+        Stored {
+            placements: &self.placements,
+            bindings: &self.bindings,
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for TouchLayout {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        Ok(match StoredLayout::deserialize(deserializer)? {
+            StoredLayout::Versioned(stored) => Self {
+                placements: stored.placements,
+                bindings: stored.bindings,
+            },
+            StoredLayout::Legacy(placements) => Self {
+                placements,
+                bindings: BTreeMap::new(),
+            },
+        })
+    }
+}
 
 /// One control's fixed-point position and, when resized, its fixed-point scale.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -67,13 +129,13 @@ fn valid_scale(scale: u16) -> bool {
 impl TouchLayout {
     /// Reads a validated position as a fraction of travel after subtracting control size.
     pub fn position(&self, name: &str) -> Option<[f32; 2]> {
-        self.0
+        self.placements
             .get(name)
             .map(|placement| placement.position.map(|v| f32::from(v) / UNITS))
     }
     /// The control's uniform size multiplier; unplaced and unresized controls keep `1`.
     pub fn scale(&self, name: &str) -> f32 {
-        self.0
+        self.placements
             .get(name)
             .and_then(|placement| placement.scale)
             .map_or(1., |scale| f32::from(scale) / SCALE_UNITS)
@@ -93,7 +155,7 @@ impl TouchLayout {
             .all(|v| v.is_finite() && (0.0..=1.0).contains(&v))
             && scale.is_none_or(valid_scale)
         {
-            self.0.insert(
+            self.placements.insert(
                 name.to_owned(),
                 Placement {
                     position: position.map(|v| (v * UNITS).round() as u16),
@@ -102,23 +164,54 @@ impl TouchLayout {
             );
         }
     }
+    /// The explicitly configured virtual input for a named on-screen control.
+    pub fn binding(&self, name: &str) -> Option<&TouchBinding> {
+        self.bindings.get(name)
+    }
+
+    /// Replaces a control's virtual keyboard/mouse mapping; empty mappings clear the override.
+    pub fn set_binding(&mut self, name: &str, mut binding: TouchBinding) {
+        binding.keys.sort_unstable();
+        binding.keys.dedup();
+        binding.mouse_buttons.sort_unstable();
+        binding.mouse_buttons.dedup();
+        if binding.keys.iter().all(|key| (0x04..=0xe7).contains(key))
+            && binding.mouse_buttons.iter().all(|button| (1..=8).contains(button))
+            && binding.keys.len() <= 8
+            && binding.mouse_buttons.len() <= 8
+        {
+            if binding.keys.is_empty() && binding.mouse_buttons.is_empty() {
+                self.bindings.remove(name);
+            } else {
+                self.bindings.insert(name.to_owned(), binding);
+            }
+        }
+    }
+
+    /// Iterates explicit virtual input mappings in stable control-name order.
+    pub fn bindings(&self) -> impl Iterator<Item = (&str, &TouchBinding)> {
+        self.bindings
+            .iter()
+            .map(|(name, binding)| (name.as_str(), binding))
+    }
+
     /// Keeps only the placements whose names satisfy `keep`.
     pub fn retain(&mut self, mut keep: impl FnMut(&str) -> bool) {
-        self.0.retain(|name, _| keep(name));
+        self.placements.retain(|name, _| keep(name));
     }
     /// Removes obsolete control identities and malformed fixed-point coordinates, and resets
     /// out-of-range scales to the authored size. Mod button placements are kept by name,
     /// bounded, whether or not their mod is loaded.
     pub(super) fn validate(&mut self) {
-        if let Some(position) = self.0.remove("emote") {
-            self.0.entry("utilities".into()).or_insert(position);
+        if let Some(position) = self.placements.remove("emote") {
+            self.placements.entry("utilities".into()).or_insert(position);
         }
         let document: serde_json::Value =
             serde_json::from_slice(assets::TOUCH_LAYOUT).expect("built-in touch layout parses");
         let mut names = std::collections::BTreeSet::new();
         control_names(&document, &mut names);
         let mut mods = 0;
-        self.0.retain(|name, placement| {
+        self.placements.retain(|name, placement| {
             let known = if ui::mod_touch::is_placement_name(name) {
                 mods += 1;
                 mods <= MAX_MOD_PLACEMENTS
@@ -129,6 +222,16 @@ impl TouchLayout {
                 .scale
                 .filter(|&scale| valid_scale(scale) && f32::from(scale) != SCALE_UNITS);
             known && placement.position.iter().all(|v| f32::from(*v) <= UNITS)
+        });
+        self.bindings.retain(|name, binding| {
+            names.contains(name.as_str())
+                && !binding.keys.is_empty().then_some(()).is_none()
+                    .then_some(true).unwrap_or(false)
+                && binding.keys.len() <= 8
+                && binding.mouse_buttons.len() <= 8
+                && binding.keys.iter().all(|key| (0x04..=0xe7).contains(key))
+                && binding.mouse_buttons.iter().all(|button| (1..=8).contains(button))
+                && (!binding.keys.is_empty() || !binding.mouse_buttons.is_empty())
         });
     }
 }
