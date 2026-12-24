@@ -17,6 +17,14 @@ const MAX_MOD_PLACEMENTS: usize = 64;
 pub struct TouchLayout {
     placements: BTreeMap<String, Placement>,
     bindings: BTreeMap<String, TouchBinding>,
+    #[serde(default)]
+    custom_buttons: Vec<CustomTouchButton>,
+}
+
+/// A user-created virtual button. Its slot determines a stable gameplay hit id.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CustomTouchButton {
+    pub label: String,
 }
 
 /// A virtual button may emit several ordinary keyboard and mouse controls.
@@ -37,6 +45,8 @@ struct VersionedLayout {
     placements: BTreeMap<String, Placement>,
     #[serde(default)]
     bindings: BTreeMap<String, TouchBinding>,
+    #[serde(default)]
+    custom_buttons: Vec<CustomTouchButton>,
 }
 
 #[derive(Deserialize)]
@@ -59,6 +69,7 @@ impl Serialize for TouchLayout {
         Stored {
             placements: &self.placements,
             bindings: &self.bindings,
+            custom_buttons: &self.custom_buttons,
         }
         .serialize(serializer)
     }
@@ -73,10 +84,12 @@ impl<'de> Deserialize<'de> for TouchLayout {
             StoredLayout::Versioned(stored) => Self {
                 placements: stored.placements,
                 bindings: stored.bindings,
+                custom_buttons: stored.custom_buttons,
             },
             StoredLayout::Legacy(placements) => Self {
                 placements,
                 bindings: BTreeMap::new(),
+                custom_buttons: Vec::new(),
             },
         })
     }
@@ -191,6 +204,53 @@ impl TouchLayout {
         }
     }
 
+    /// User-created buttons in stable slot order (maximum 22).
+    pub fn custom_buttons(&self) -> &[CustomTouchButton] {
+        &self.custom_buttons
+    }
+
+    /// Adds a custom button and returns its stable slot. Empty labels and excess controls are
+    /// rejected; slot identities remain stable until an explicit removal.
+    pub fn add_custom_button(&mut self, label: impl Into<String>) -> Option<usize> {
+        if self.custom_buttons.len() >= 22 {
+            return None;
+        }
+        let label = label.into();
+        let label = label.trim();
+        if label.is_empty() || label.chars().count() > 24 {
+            return None;
+        }
+        let slot = self.custom_buttons.len();
+        self.custom_buttons.push(CustomTouchButton { label: label.into() });
+        Some(slot)
+    }
+
+    /// Removes a custom button and compacts the remaining slots and their saved mappings.
+    pub fn remove_custom_button(&mut self, slot: usize) -> bool {
+        if slot >= self.custom_buttons.len() {
+            return false;
+        }
+        self.custom_buttons.remove(slot);
+        let old_prefix = format!("custom_");
+        let mut remapped = BTreeMap::new();
+        for (name, binding) in std::mem::take(&mut self.bindings) {
+            if let Some(index) = name.strip_prefix(&old_prefix).and_then(|v| v.parse::<usize>().ok()) {
+                if index < slot { remapped.insert(name, binding); }
+                else if index > slot { remapped.insert(format!("custom_{}", index - 1), binding); }
+            } else { remapped.insert(name, binding); }
+        }
+        self.bindings = remapped;
+        let mut placements = BTreeMap::new();
+        for (name, placement) in std::mem::take(&mut self.placements) {
+            if let Some(index) = name.strip_prefix(&old_prefix).and_then(|v| v.parse::<usize>().ok()) {
+                if index < slot { placements.insert(name, placement); }
+                else if index > slot { placements.insert(format!("custom_{}", index - 1), placement); }
+            } else { placements.insert(name, placement); }
+        }
+        self.placements = placements;
+        true
+    }
+
     /// Iterates explicit virtual input mappings in stable control-name order.
     pub fn bindings(&self) -> impl Iterator<Item = (&str, &TouchBinding)> {
         self.bindings
@@ -226,8 +286,12 @@ impl TouchLayout {
                 .filter(|&scale| valid_scale(scale) && f32::from(scale) != SCALE_UNITS);
             known && placement.position.iter().all(|v| f32::from(*v) <= UNITS)
         });
+        for slot in 0..self.custom_buttons.len().min(22) {
+            names.insert(Box::leak(format!("custom_{slot}").into_boxed_str()) as &str);
+        }
+        self.custom_buttons.truncate(22);
         self.bindings.retain(|name, binding| {
-            names.contains(name.as_str()) && binding.keys.len() <= 8
+            (names.contains(name.as_str()) || name.strip_prefix("custom_").and_then(|v| v.parse::<usize>().ok()).is_some_and(|slot| slot < self.custom_buttons.len())) && binding.keys.len() <= 8
                 && binding.mouse_buttons.len() <= 8
                 && binding.keys.iter().all(|key| (0x04..=0xe7).contains(key))
                 && binding.mouse_buttons.iter().all(|button| (1..=8).contains(button))
