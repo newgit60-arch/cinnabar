@@ -54,15 +54,16 @@ pub(crate) fn sample_input(
     let mut capture_active = false;
     client_shell::ui_resources::update(&mut presentation, |presentation| {
         capture_active = presentation.touch_mapping_capture_active();
+        let mut changed = false;
         if capture_active {
             if let Some(keyboard) = frame.keyboard_mouse.as_mut() {
                 captured_keys.extend(keyboard.key_edges.pressed.iter().copied());
                 captured_mouse.extend(keyboard.mouse_edges.pressed.iter().copied());
                 for key in &captured_keys {
-                    presentation.capture_touch_mapping_key(*key);
+                    changed |= presentation.capture_touch_mapping_key(*key);
                 }
                 for button in &captured_mouse {
-                    presentation.capture_touch_mapping_mouse(*button);
+                    changed |= presentation.capture_touch_mapping_mouse(*button);
                 }
                 // Capture owns the entire physical frame, including held keys, modifiers,
                 // mouse motion and release edges, until the user exits capture mode.
@@ -74,6 +75,7 @@ pub(crate) fn sample_input(
                 keyboard.modifiers = Default::default();
             }
         }
+        changed
     });
     if capture_active {
         frame.desktop_events = None;
