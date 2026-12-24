@@ -39,6 +39,7 @@ impl HudEditor {
             slider: None,
             open: true,
             result: None,
+            host_action: None,
             viewport: [0.; 2],
             inspector: Default::default(),
             caption_width: 64.,
@@ -58,6 +59,11 @@ impl HudEditor {
     pub fn draft(&self) -> &Hud {
         &self.draft
     }
+    /// Takes a host-owned action emitted by a touch-editor toolbar button.
+    pub fn take_host_action(&mut self) -> Option<String> {
+        self.host_action.take()
+    }
+
     /// Hidden card ids in the current draft, for host-owned visibility profiles.
     pub fn hidden_card_ids(&self) -> Vec<String> {
         self.hidden.iter().cloned().collect()
