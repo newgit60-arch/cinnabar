@@ -26,6 +26,11 @@ impl HudEditor {
             }]);
         }
         match action {
+            "hud.bind" | "hud.swipe_up" | "hud.swipe_down" | "hud.swipe_left" | "hud.swipe_right"
+            | "hud.layer_next" | "hud.layer_add" | "hud.layer_delete" | "hud.layer_switch" => {
+                self.cancel_pointer_input();
+                self.host_action = Some(action.to_owned());
+            }
             "hud.add_custom" => {
                 self.cancel_pointer_input();
                 self.settle_anchor_motion();
