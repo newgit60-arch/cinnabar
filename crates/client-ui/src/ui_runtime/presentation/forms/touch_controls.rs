@@ -446,13 +446,11 @@ impl UiPresentationRuntime {
                 || layer.visible_controls.iter().any(|entry| entry == &name));
             data.set_global(format!("#touch_layer_visible_{name}"), Scalar::Bool(visible));
         }
-        for (slot, button) in state.mod_buttons.iter().enumerate() {
-            let name = mod_buttons::placement_name(&state.mod_buttons, &format!("mod_{slot}"))
-                .unwrap_or_else(|| format!("mod_{slot}"));
+        for slot in 0..state.mod_buttons.len() {
+            let name = format!("mod_{slot}");
             let visible = active_layer.is_none_or(|layer| layer.visible_controls.is_empty()
                 || layer.visible_controls.iter().any(|entry| entry == &name));
             data.set_global(format!("#touch_layer_visible_{name}"), Scalar::Bool(visible));
-            let _ = button;
         }
         for (slot, button) in state.mod_buttons.iter().enumerate() {
             data.set_global(
