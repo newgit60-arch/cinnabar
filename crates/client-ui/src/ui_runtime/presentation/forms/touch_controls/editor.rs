@@ -308,6 +308,10 @@ impl UiPresentationRuntime {
         let editor = self.screens.touch.editor.as_ref()?;
         editor.draft().cards.iter().position(|card| card.id == name)
     }
+    /// Whether the touch layout editor currently owns pointer input.
+    pub fn touch_editor_open(&self) -> bool {
+        self.screens.touch.editor.is_some()
+    }
     /// Current editor action, used to defer toolbar taps until the owning finger releases.
     pub fn touch_editor_action_at(&mut self, at: [f32; 2]) -> Option<String> {
         let action = self.screens.touch.editor.as_ref()?.action_at(at)?.to_owned();
