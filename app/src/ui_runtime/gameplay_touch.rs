@@ -313,6 +313,15 @@ pub(crate) fn drive_gameplay_touch_targets(
             return;
         }
     };
+    // Convert each completed swipe into a normal virtual HID tap. The source finger
+    // remains captured by its original control; other simultaneous fingers are unaffected.
+    for swipe in state.take_swipes() {
+        if let Some((keys, buttons)) =
+            presentation.touch_swipe_binding(swipe.hit_id, swipe.direction)
+        {
+            targets.pulse_virtual(keys, buttons);
+        }
+    }
     for hit_id in pressed {
         targets.press(hit_id);
     }
