@@ -75,6 +75,8 @@ pub struct HudEditor {
     slider: Option<slider::Gesture>,
     pub(super) open: bool,
     result: Option<EditorResult>,
+    /// One host-owned action that the embedding presentation must handle.
+    host_action: Option<String>,
     viewport: [f64; 2],
     inspector: inspector::Placement,
     caption_width: f64,
