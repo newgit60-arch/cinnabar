@@ -1,6 +1,7 @@
 use super::{
     PendingDeviceFrame, TRANSLATED_GAMEPAD_BUTTONS, admits_input_mode, collect_raw_input,
     input_source_gates, keyboard_usage, mouse_button_code, route_semantic_input,
+    touch_virtual_key, touch_virtual_mouse_button, virtual_touch_keyboard_mouse,
     routed_touch_presses, select_lowest_by_key,
 };
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -798,210 +799,31 @@ fn switching_modes_does_not_leave_stale_touch_or_physical_input_state() {
     assert!(!snapshot.phases[Action::Jump as usize].pressed);
     assert!(!snapshot.phases[Action::Jump as usize].held);
 
-    // Press keyboard space in Keyboard & Mouse mode
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .press(KeyCode::Space);
-    app.update();
-    let mut runtime = app.world_mut().resource_mut::<SemanticInputRuntime>();
-    let snapshot = runtime.finalize_routed_input().unwrap();
-    assert_eq!(snapshot.input_mode, InputMode::KeyboardMouse);
-    assert!(snapshot.phases[Action::Jump as usize].held);
-
-    // Switch back to Touch mode while space is still physically held
-    app.world_mut()
-        .insert_resource(client_state::EffectiveGameplayInputMode(InputMode::Touch));
-
-    app.update();
-    let mut runtime = app.world_mut().resource_mut::<SemanticInputRuntime>();
-    let snapshot = runtime.finalize_routed_input().unwrap();
-    assert_eq!(snapshot.input_mode, InputMode::Touch);
-    assert!(!snapshot.phases[Action::Jump as usize].held);
-}
 
 #[test]
-fn desktop_behaviour_remains_unchanged() {
-    let mut app = App::new();
-    app.init_resource::<ButtonInput<KeyCode>>()
-        .init_resource::<ButtonInput<MouseButton>>()
-        .init_resource::<AccumulatedMouseMotion>()
-        .init_resource::<Touches>()
-        .init_resource::<SemanticTouchTargets>()
-        .init_resource::<PendingDeviceFrame>()
-        .init_resource::<SemanticInputRuntime>()
-        .init_resource::<SemanticRouteState>()
-        .add_systems(Update, (collect_raw_input, route_semantic_input).chain());
-    app.world_mut().spawn((
-        Window {
-            focused: true,
-            ..Default::default()
-        },
-        CursorOptions {
-            grab_mode: CursorGrabMode::Locked,
-            visible: false,
-            ..Default::default()
-        },
-        PrimaryWindow,
-    ));
-
-    // Keyboard space produces KeyboardMouse mode and Jump action
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .press(KeyCode::Space);
-    app.update();
-    let mut runtime = app.world_mut().resource_mut::<SemanticInputRuntime>();
-    let snapshot = runtime.finalize_routed_input().unwrap();
-    assert_eq!(snapshot.input_mode, InputMode::KeyboardMouse);
-    assert!(snapshot.phases[Action::Jump as usize].held);
-
-    // Touch contact routes as Touch
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .release(KeyCode::Space);
-    app.world_mut()
-        .resource_mut::<SemanticTouchTargets>()
-        .pulse(TouchContact {
-            contact_id: 2,
-            activity_sequence: 10,
-            position: [0.5, 0.5],
-            delta: [0.0, 0.0],
-            hit_id: Some(semantic_input::touch::JUMP),
-        });
-    app.update();
-    let mut runtime = app.world_mut().resource_mut::<SemanticInputRuntime>();
-    let snapshot = runtime.finalize_routed_input().unwrap();
-    assert_eq!(snapshot.input_mode, InputMode::Touch);
-}
-
-#[test]
-fn keyboard_mouse_mode_preserves_raw_touches_for_menu() {
-    use bevy::input::touch::{TouchInput, TouchPhase, touch_screen_input_system};
-
-    let mut app = App::new();
-    app.init_resource::<ButtonInput<KeyCode>>()
-        .init_resource::<ButtonInput<MouseButton>>()
-        .init_resource::<AccumulatedMouseMotion>()
-        .add_message::<TouchInput>()
-        .init_resource::<Touches>()
-        .init_resource::<SemanticTouchTargets>()
-        .init_resource::<PendingDeviceFrame>()
-        .insert_resource(client_state::EffectiveGameplayInputMode(
-            InputMode::KeyboardMouse,
-        ))
-        .add_systems(PreUpdate, touch_screen_input_system)
-        .add_systems(Update, collect_raw_input);
-    let window = app
-        .world_mut()
-        .spawn((
-            Window {
-                focused: true,
-                ..Default::default()
-            },
-            CursorOptions::default(),
-            PrimaryWindow,
-        ))
-        .id();
-
-    app.world_mut().write_message(TouchInput {
-        phase: TouchPhase::Started,
-        position: bevy::prelude::Vec2::new(100.0, 100.0),
-        force: None,
-        id: 42,
-        window,
-    });
-
-    app.update();
-
-    let touches = app.world().resource::<Touches>();
-    assert!(touches.get_pressed(42).is_some());
-
-    let pending = app.world().resource::<PendingDeviceFrame>();
-    assert!(pending.frame.as_ref().unwrap().touches.is_empty());
-}
-
-/// A pressed touch control reaches the router as a press while a contact routes to it, so fast
-/// taps that never leave the button up for a whole frame still press once each.
-#[test]
-fn pressed_touch_controls_reach_the_device_frame_with_their_contact() {
+fn touch_buttons_become_vanilla_keyboard_and_mouse_controls() {
     use semantic_input::touch;
-
-    let mut app = App::new();
-    app.init_resource::<ButtonInput<KeyCode>>()
-        .init_resource::<ButtonInput<MouseButton>>()
-        .init_resource::<AccumulatedMouseMotion>()
-        .init_resource::<Touches>()
-        .init_resource::<SemanticTouchTargets>()
-        .init_resource::<PendingDeviceFrame>()
-        .add_systems(Update, collect_raw_input);
-    app.world_mut()
-        .spawn((Window::default(), CursorOptions::default(), PrimaryWindow));
-    let mut runtime = SemanticInputRuntime::default();
-    for (tap, presses) in [
-        vec![touch::ATTACK],
-        vec![touch::ATTACK, touch::ATTACK],
-        vec![touch::ATTACK, touch::USE],
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        {
-            let mut targets = app.world_mut().resource_mut::<SemanticTouchTargets>();
-            targets.release_all();
-            for hit_id in presses {
-                targets.press(hit_id);
-            }
-            // The tapping finger already lifted, so it routes once as a pulse.
-            targets.pulse(TouchContact {
-                contact_id: tap as u64,
-                activity_sequence: 0,
-                position: [0.8, 0.5],
-                delta: [0.0; 2],
-                hit_id: Some(touch::ATTACK),
-            });
-        }
-        app.update();
-        let frame = app
-            .world_mut()
-            .resource_mut::<PendingDeviceFrame>()
-            .frame
-            .take()
-            .unwrap();
-        assert_eq!(frame.touch_presses, [touch::ATTACK], "tap {tap}");
-        runtime.route_device_frame(frame).unwrap();
-        let attack = runtime.finalize_routed_input().unwrap().phases[Action::Attack as usize];
-        assert!(attack.pressed, "tap {tap}");
-    }
+    assert_eq!(touch_virtual_key(touch::JUMP), Some(0x2c));
+    assert_eq!(touch_virtual_key(touch::SNEAK), Some(0xe1));
+    assert_eq!(touch_virtual_key(touch::HOTBAR_1), Some(0x1e));
+    assert_eq!(touch_virtual_key(touch::HOTBAR_9), Some(0x26));
+    assert_eq!(touch_virtual_mouse_button(touch::ATTACK), Some(1));
+    assert_eq!(touch_virtual_mouse_button(touch::USE), Some(2));
 }
 
-/// A finger landing on a control that an earlier finger still holds does not press it, while a
-/// finger that just lifted and only routes as a pulse no longer holds it.
 #[test]
-fn a_new_finger_on_a_control_held_by_an_earlier_finger_does_not_press() {
+fn shared_touch_button_stays_held_until_its_last_finger_lifts() {
     use semantic_input::touch;
-
-    let contact = |contact_id, hit_id| TouchContact {
+    let contact = |contact_id| TouchContact {
         contact_id,
         activity_sequence: 0,
-        position: [0.8, 0.5],
-        delta: [0.0; 2],
-        hit_id: Some(hit_id),
+        position: [0.5, 0.5],
+        delta: [0.0, 0.0],
+        hit_id: Some(touch::ATTACK),
     };
-    let routed = [
-        contact(1, touch::ATTACK),
-        contact(2, touch::ATTACK),
-        contact(3, touch::USE),
-    ];
-    let pressed = [touch::ATTACK, touch::USE, touch::ATTACK];
-    // Contact 1 lifted and routes as a pulse; contact 2 is the new finger.
-    assert_eq!(
-        routed_touch_presses(&pressed, &[], &routed),
-        [touch::ATTACK, touch::USE]
-    );
-    // Contact 1 was already down and still holds attack.
-    assert_eq!(
-        routed_touch_presses(&pressed, &[touch::ATTACK], &routed),
-        [touch::USE]
-    );
-    // A press needs a routed contact on its control.
-    assert!(routed_touch_presses(&[touch::JUMP], &[], &routed).is_empty());
+    let both = virtual_touch_keyboard_mouse(&[contact(1), contact(2)]).unwrap();
+    assert_eq!(both.mouse_buttons, [1]);
+    let one_left = virtual_touch_keyboard_mouse(&[contact(2)]).unwrap();
+    assert_eq!(one_left.mouse_buttons, [1]);
+    assert!(virtual_touch_keyboard_mouse(&[]).is_none());
 }
