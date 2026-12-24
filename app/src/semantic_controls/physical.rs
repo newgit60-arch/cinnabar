@@ -437,8 +437,11 @@ fn virtual_touch_keyboard_mouse(
     for contact in touches {
         let Some(hit_id) = contact.hit_id else { continue };
         if let Some(binding) = targets.virtual_binding(hit_id) {
-            keys.extend_from_slice(&binding.keys);
-            mouse_buttons.extend_from_slice(&binding.mouse_buttons);
+            // Toggle mappings are driven by the latched set below, not by finger lifetime.
+            if !binding.toggle {
+                keys.extend_from_slice(&binding.keys);
+                mouse_buttons.extend_from_slice(&binding.mouse_buttons);
+            }
         } else {
             if let Some(code) = touch_virtual_key(hit_id) {
                 keys.push(code);
@@ -446,6 +449,12 @@ fn virtual_touch_keyboard_mouse(
             if let Some(button) = touch_virtual_mouse_button(hit_id) {
                 mouse_buttons.push(button);
             }
+        }
+    }
+    for hit_id in targets.toggled_controls() {
+        if let Some(binding) = targets.virtual_binding(hit_id) {
+            keys.extend_from_slice(&binding.keys);
+            mouse_buttons.extend_from_slice(&binding.mouse_buttons);
         }
     }
     keys.sort_unstable();
