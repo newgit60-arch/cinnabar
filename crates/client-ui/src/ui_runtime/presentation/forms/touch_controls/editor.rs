@@ -262,9 +262,22 @@ impl UiPresentationRuntime {
     /// Current editor action, used to defer toolbar taps until the owning finger releases.
     pub fn touch_editor_action_at(&mut self, at: [f32; 2]) -> Option<String> {
         let action = self.screens.touch.editor.as_ref()?.action_at(at)?.to_owned();
-        if action == "hud.bind" {
+        if action == "hud.bind" || action.starts_with("hud.swipe_") {
             let name = self.screens.touch.editor.as_ref()?.selected_card_id()?.to_owned();
-            self.screens.touch.mapping_capture = Some(name);
+            let target = match action.as_str() {
+                "hud.bind" => name,
+                "hud.swipe_up" => format!("swipe:{name}:up"),
+                "hud.swipe_down" => format!("swipe:{name}:down"),
+                "hud.swipe_left" => format!("swipe:{name}:left"),
+                "hud.swipe_right" => format!("swipe:{name}:right"),
+                _ => return Some(action),
+            };
+            let capture = &mut self.screens.touch.mapping_capture;
+            if capture.as_deref() == Some(target.as_str()) {
+                *capture = None;
+            } else {
+                *capture = Some(target);
+            }
         }
         Some(action)
     }
