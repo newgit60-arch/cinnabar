@@ -477,16 +477,16 @@ impl UiPresentationRuntime {
             let held = id.is_some() && state.contacts.iter().any(|c| c.hit_id == id);
             data.set_global(format!("#touch_custom_{slot}_pressed"), Scalar::Bool(held));
         }
-        let active_layer = state.saved.layers().get(state.saved.active_layer());
+        let active_layer = if state.editor.is_some() { None } else { state.saved.layers().get(state.saved.active_layer()) };
         for &(name, id) in CONTROLS.iter().chain(UTILITY_ACTIONS) {
-            let visible = active_layer.is_none_or(|layer| layer.visible_controls.is_empty()
+            let visible = active_layer.is_none_or(|layer| !layer.visibility_configured
                 || layer.visible_controls.iter().any(|entry| entry == name));
             data.set_global(format!("#touch_layer_visible_{name}"), Scalar::Bool(visible));
             let _ = id;
         }
         for (slot, button) in state.saved.custom_buttons().iter().enumerate() {
             let name = format!("custom_{slot}");
-            let visible = active_layer.is_none_or(|layer| layer.visible_controls.is_empty()
+            let visible = active_layer.is_none_or(|layer| !layer.visibility_configured
                 || layer.visible_controls.iter().any(|entry| entry == &name));
             data.set_global(format!("#touch_layer_visible_{name}"), Scalar::Bool(visible));
         }
