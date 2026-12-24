@@ -283,22 +283,19 @@ impl UiPresentationRuntime {
             touch::UTILITIES => "utilities", touch::DEBUG_OVERLAY => "debug_overlay",
             touch::PLAYER_LIST => "player_list",
             custom if touch::custom_button_slot(custom).is_some() =>
-                return self.screens.touch.saved.swipe_bindings(&format!("custom_{}", touch::custom_button_slot(hit_id)?))
-                    .iter().find(|entry| entry.direction == match direction {
-                        semantic_input::TouchSwipeDirection::Up => SavedDirection::Up,
-                        semantic_input::TouchSwipeDirection::Down => SavedDirection::Down,
-                        semantic_input::TouchSwipeDirection::Left => SavedDirection::Left,
-                        semantic_input::TouchSwipeDirection::Right => SavedDirection::Right,
-                    }).map(|entry| (entry.binding.keys.clone(), entry.binding.mouse_buttons.clone())),
+                format!("custom_{}", touch::custom_button_slot(hit_id)?),
+            custom if touch::mod_button_slot(custom).is_some() =>
+                format!("mod_{}", touch::mod_button_slot(hit_id)?),
             _ => return None,
         };
+        let name = match name { name if name.starts_with("custom_") || name.starts_with("mod_") => name, name => name.to_owned() };
         let saved_direction = match direction {
             semantic_input::TouchSwipeDirection::Up => SavedDirection::Up,
             semantic_input::TouchSwipeDirection::Down => SavedDirection::Down,
             semantic_input::TouchSwipeDirection::Left => SavedDirection::Left,
             semantic_input::TouchSwipeDirection::Right => SavedDirection::Right,
         };
-        self.screens.touch.saved.swipe_bindings(name).iter()
+        self.screens.touch.saved.swipe_bindings(&name).iter()
             .find(|entry| entry.direction == saved_direction)
             .map(|entry| (entry.binding.keys.clone(), entry.binding.mouse_buttons.clone()))
     }
