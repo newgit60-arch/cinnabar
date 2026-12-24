@@ -737,6 +737,29 @@ mod tests {
     }
 
     #[test]
+    fn removing_custom_controls_remaps_layer_and_swipe_references() {
+        let mut layout = TouchLayout::default();
+        layout.add_custom_button("First");
+        layout.add_custom_button("Second");
+        assert!(layout.set_layers(vec![TouchLayer {
+            name: "Layer".into(),
+            visible_controls: vec!["custom_1".into()],
+            visibility_configured: true,
+            switch_control: Some("custom_1".into()),
+            switch_to: None,
+        }]));
+        assert!(layout.set_swipe_bindings("custom_1", vec![TouchSwipeBinding {
+            direction: TouchSwipeDirection::Right,
+            binding: TouchBinding { keys: vec![0x2c], ..Default::default() },
+        }]));
+        assert!(layout.remove_custom_button(0));
+        assert_eq!(layout.layers()[0].visible_controls, ["custom_0"]);
+        assert_eq!(layout.layers()[0].switch_control.as_deref(), Some("custom_0"));
+        assert_eq!(layout.swipe_bindings("custom_0").len(), 1);
+        assert!(layout.swipe_bindings("custom_1").is_empty());
+    }
+
+    #[test]
     fn layers_can_be_added_removed_and_configured_for_visibility_and_switching() {
         let mut layout = TouchLayout::default();
         assert_eq!(layout.add_layer("Combat"), Some(0));
