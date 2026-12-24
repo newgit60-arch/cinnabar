@@ -77,6 +77,7 @@ pub(crate) fn collect_raw_input(
     mut input_gated: bevy::prelude::Local<bool>,
     events: Option<Res<bevy::prelude::Messages<bevy::window::WindowEvent>>>,
     mut cursor: bevy::prelude::Local<bevy::ecs::message::MessageCursor<bevy::window::WindowEvent>>,
+    mut presentation: Option<ResMut<client_shell::ui_resources::UiPresentationResource>>,
 ) {
     let mode = inputs.effective_mode.as_ref().map(|m| m.0);
     let ordered = ordered::collect(&inputs, events.as_deref(), &mut cursor);
@@ -86,6 +87,29 @@ pub(crate) fn collect_raw_input(
         if mode != Some(semantic_input::InputMode::Touch) {
             translated.frame.desktop_events = Some(events);
         }
+    }
+    let mut capture_active = false;
+    if let Some(presentation) = presentation.as_mut() {
+        client_shell::ui_resources::update(presentation, |presentation| {
+            capture_active = presentation.touch_mapping_capture_active();
+            if capture_active {
+                if let Some(keyboard) = translated.frame.keyboard_mouse.as_mut() {
+                    let keys = keyboard.key_edges.pressed.clone();
+                    let buttons = keyboard.mouse_edges.pressed.clone();
+                    for key in keys { presentation.capture_touch_mapping_key(key); }
+                    for button in buttons { presentation.capture_touch_mapping_mouse(button); }
+                    keyboard.keys.clear();
+                    keyboard.mouse_buttons.clear();
+                    keyboard.key_edges = Default::default();
+                    keyboard.mouse_edges = Default::default();
+                    keyboard.mouse_motion = [0.0; 2];
+                    keyboard.modifiers = Default::default();
+                }
+            }
+        });
+    }
+    if capture_active {
+        translated.frame.desktop_events = None;
     }
     let gated = translated.frame.window_focus_lost;
     if gated && !*input_gated {
