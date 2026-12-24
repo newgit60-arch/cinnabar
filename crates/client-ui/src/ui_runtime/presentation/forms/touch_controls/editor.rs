@@ -274,7 +274,7 @@ impl UiPresentationRuntime {
             .get(self.screens.touch.saved.active_layer()) else { return };
         let configured = layer.visibility_configured;
         let visible = layer.visible_controls.clone();
-        let mod_buttons = self.screens.touch.buttons.clone();
+        let buttons = self.screens.touch.mod_buttons.clone();
         let Some(editor) = self.screens.touch.editor.as_mut() else { return };
         let hidden = editor.draft().cards.iter().filter_map(|card| {
             let layout_name = buttons.iter().enumerate().find_map(|(slot, _)| {
