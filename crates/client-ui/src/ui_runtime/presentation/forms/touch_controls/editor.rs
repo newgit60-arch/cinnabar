@@ -247,6 +247,46 @@ impl UiPresentationRuntime {
             rect[3] as f32 * px,
         ])
     }
+    fn persist_touch_editor_layer_visibility(&mut self) {
+        let Some(editor) = self.screens.touch.editor.as_ref() else { return };
+        let hidden = editor.hidden_card_ids();
+        let custom_count = self.screens.touch.saved.custom_buttons().len();
+        let mut controls: Vec<(String, String)> = CONTROLS.iter().chain(UTILITY_ACTIONS)
+            .map(|(name, _)| ((*name).to_owned(), (*name).to_owned())).collect();
+        controls.extend((0..custom_count).map(|slot| {
+            let name = format!("custom_{slot}");
+            (name.clone(), name)
+        }));
+        controls.extend((0..self.screens.touch.mod_buttons.len()).map(|slot| {
+            let layout_name = format!("mod_{slot}");
+            let card_name = mod_buttons::placement_name(&self.screens.touch.mod_buttons, &layout_name)
+                .unwrap_or_else(|| layout_name.clone());
+            (layout_name, card_name)
+        }));
+        let visible = controls.into_iter()
+            .filter_map(|(layout_name, card_name)| (!hidden.contains(&card_name)).then_some(layout_name))
+            .collect();
+        self.screens.touch.saved.set_active_layer_visibility(visible);
+    }
+
+    fn refresh_touch_editor_layer_visibility(&mut self) {
+        let Some(layer) = self.screens.touch.saved.layers()
+            .get(self.screens.touch.saved.active_layer()) else { return };
+        let configured = layer.visibility_configured;
+        let visible = layer.visible_controls.clone();
+        let mod_buttons = self.screens.touch.mod_buttons.clone();
+        let Some(editor) = self.screens.touch.editor.as_mut() else { return };
+        let hidden = editor.draft().cards.iter().filter_map(|card| {
+            let layout_name = mod_buttons.iter().enumerate().find_map(|(slot, _)| {
+                let name = format!("mod_{slot}");
+                (mod_buttons::placement_name(&mod_buttons, &name).as_deref() == Some(card.id.as_str()))
+                    .then_some(name)
+            }).unwrap_or_else(|| card.id.clone());
+            (configured && !visible.contains(&layout_name)).then_some(card.id.clone())
+        }).collect::<Vec<_>>();
+        editor.replace_hidden_card_ids(hidden);
+    }
+
     fn touch_editor_selected_control_name(&self) -> Option<String> {
         let selected = self.screens.touch.editor.as_ref()?.selected_card_id()?;
         self.screens.touch.mod_buttons.iter().enumerate().find_map(|(slot, _)| {
@@ -271,6 +311,9 @@ impl UiPresentationRuntime {
     /// Current editor action, used to defer toolbar taps until the owning finger releases.
     pub fn touch_editor_action_at(&mut self, at: [f32; 2]) -> Option<String> {
         let action = self.screens.touch.editor.as_ref()?.action_at(at)?.to_owned();
+        if matches!(action.as_str(), "hud.layer_next" | "hud.layer_add" | "hud.layer_delete") {
+            self.persist_touch_editor_layer_visibility();
+        }
         match action.as_str() {
             "hud.layer_next" => {
                 let count = self.screens.touch.saved.layers().len();
@@ -297,6 +340,9 @@ impl UiPresentationRuntime {
                 }
             }
             _ => {}
+        }
+        if matches!(action.as_str(), "hud.layer_next" | "hud.layer_add" | "hud.layer_delete") {
+            self.refresh_touch_editor_layer_visibility();
         }
         if action == "hud.bind" || action.starts_with("hud.swipe_") {
             let name = self.touch_editor_selected_control_name()?;
