@@ -429,6 +429,32 @@ impl TouchLayout {
             } else { remapped.insert(name, binding); }
         }
         self.bindings = remapped;
+        let mut remapped_swipes = BTreeMap::new();
+        for (name, bindings) in std::mem::take(&mut self.swipe_bindings) {
+            if let Some(index) = name.strip_prefix(&old_prefix).and_then(|value| value.parse::<usize>().ok()) {
+                if index < slot { remapped_swipes.insert(name, bindings); }
+                else if index > slot { remapped_swipes.insert(format!("custom_{}", index - 1), bindings); }
+            } else { remapped_swipes.insert(name, bindings); }
+        }
+        self.swipe_bindings = remapped_swipes;
+        for layer in &mut self.layers {
+            let mut visible = Vec::new();
+            for name in std::mem::take(&mut layer.visible_controls) {
+                if let Some(index) = name.strip_prefix(&old_prefix).and_then(|value| value.parse::<usize>().ok()) {
+                    if index < slot { visible.push(name); }
+                    else if index > slot { visible.push(format!("custom_{}", index - 1)); }
+                } else { visible.push(name); }
+            }
+            layer.visible_controls = visible;
+            if let Some(name) = layer.switch_control.take() {
+                layer.switch_control = if let Some(index) = name.strip_prefix(&old_prefix).and_then(|value| value.parse::<usize>().ok()) {
+                    if index < slot { Some(name) }
+                    else if index > slot { Some(format!("custom_{}", index - 1)) }
+                    else { None }
+                } else { Some(name) };
+                if layer.switch_control.is_none() { layer.switch_to = None; }
+            }
+        }
         let mut placements = BTreeMap::new();
         for (name, placement) in std::mem::take(&mut self.placements) {
             if let Some(index) = name.strip_prefix(&old_prefix).and_then(|v| v.parse::<usize>().ok()) {
