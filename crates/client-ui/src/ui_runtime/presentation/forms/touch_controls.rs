@@ -126,7 +126,7 @@ impl UiPresentationRuntime {
     }
 
     /// The explicitly configured per-control virtual key and mouse bindings.
-    pub fn touch_virtual_bindings(&self) -> Vec<(u16, Vec<u16>, Vec<u8>)> {
+    pub fn touch_virtual_bindings(&self) -> Vec<(u16, Vec<u16>, Vec<u8>, bool)> {
         self.screens.touch.saved.bindings().filter_map(|(name, binding)| {
             let hit_id = match name {
                 "jump" => touch::JUMP,
@@ -165,7 +165,7 @@ impl UiPresentationRuntime {
                 "ui_tab_previous" => touch::UI_TAB_PREVIOUS,
                 _ => return None,
             };
-            Some((hit_id, binding.keys.clone(), binding.mouse_buttons.clone()))
+            Some((hit_id, binding.keys.clone(), binding.mouse_buttons.clone(), binding.toggle))
         }).collect()
     }
 
