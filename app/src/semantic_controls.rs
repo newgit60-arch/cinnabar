@@ -307,6 +307,7 @@ pub struct SemanticTouchTargets(
     Vec<u16>,
     HashMap<u16, VirtualTouchBinding>,
     HashSet<u16>,
+    Vec<(Vec<u16>, Vec<u8>)>,
 );
 
 impl SemanticTouchTargets {
@@ -340,6 +341,17 @@ impl SemanticTouchTargets {
 
     pub(crate) fn take_pulses(&mut self) -> Vec<TouchContact> {
         std::mem::take(&mut self.1)
+    }
+
+    /// Emits a one-frame keyboard/mouse tap from a configured swipe action.
+    pub(crate) fn pulse_virtual(&mut self, keys: Vec<u16>, mouse_buttons: Vec<u8>) {
+        if !keys.is_empty() || !mouse_buttons.is_empty() {
+            self.5.push((keys, mouse_buttons));
+        }
+    }
+
+    pub(crate) fn take_virtual_pulses(&mut self) -> Vec<(Vec<u16>, Vec<u8>)> {
+        std::mem::take(&mut self.5)
     }
 
     /// Records a control a finger pressed this frame, for UI handlers keyed on press edges.
@@ -421,6 +433,7 @@ impl SemanticTouchTargets {
         self.0.clear();
         self.1.clear();
         self.2.clear();
+        self.5.clear();
     }
 }
 
