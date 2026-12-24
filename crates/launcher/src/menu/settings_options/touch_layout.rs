@@ -18,6 +18,13 @@ pub struct TouchLayout {
     placements: BTreeMap<String, Placement>,
     bindings: BTreeMap<String, TouchBinding>,
     custom_buttons: Vec<CustomTouchButton>,
+    /// Named visibility/switching profiles. The first layer is always the default layer.
+    #[serde(default)]
+    layers: Vec<TouchLayer>,
+    /// Index of the layer selected when the layout is loaded.
+    #[serde(default)]
+    active_layer: usize,
+    swipe_bindings: BTreeMap<String, Vec<TouchSwipeBinding>>,
 }
 
 /// A user-created virtual button. Its slot determines a stable gameplay hit id.
@@ -37,6 +44,29 @@ pub struct TouchBinding {
     pub toggle: bool,
 }
 
+/// A named visibility profile. An empty visible-controls list means all controls.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TouchLayer {
+    pub name: String,
+    pub visible_controls: Vec<String>,
+    /// Optional layer activated when this layer's switch control is tapped.
+    pub switch_to: Option<usize>,
+}
+
+/// Directional gesture associated with a control. The mapped inputs are emitted as a tap.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TouchSwipeDirection { Up, Down, Left, Right }
+
+/// A swipe emits ordinary HID keyboard/mouse inputs through the virtual touch path.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TouchSwipeBinding {
+    pub direction: TouchSwipeDirection,
+    pub binding: TouchBinding,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VersionedLayout {
@@ -46,6 +76,12 @@ struct VersionedLayout {
     bindings: BTreeMap<String, TouchBinding>,
     #[serde(default)]
     custom_buttons: Vec<CustomTouchButton>,
+    #[serde(default)]
+    layers: Vec<TouchLayer>,
+    #[serde(default)]
+    active_layer: usize,
+    #[serde(default)]
+    swipe_bindings: BTreeMap<String, Vec<TouchSwipeBinding>>,
 }
 
 #[derive(Deserialize)]
@@ -65,11 +101,17 @@ impl Serialize for TouchLayout {
             placements: &'a BTreeMap<String, Placement>,
             bindings: &'a BTreeMap<String, TouchBinding>,
             custom_buttons: &'a [CustomTouchButton],
+            layers: &'a [TouchLayer],
+            active_layer: usize,
+            swipe_bindings: &'a BTreeMap<String, Vec<TouchSwipeBinding>>,
         }
         Stored {
             placements: &self.placements,
             bindings: &self.bindings,
             custom_buttons: &self.custom_buttons,
+            layers: &self.layers,
+            active_layer: self.active_layer,
+            swipe_bindings: &self.swipe_bindings,
         }
         .serialize(serializer)
     }
@@ -85,11 +127,17 @@ impl<'de> Deserialize<'de> for TouchLayout {
                 placements: stored.placements,
                 bindings: stored.bindings,
                 custom_buttons: stored.custom_buttons,
+                layers: stored.layers,
+                active_layer: stored.active_layer,
+                swipe_bindings: stored.swipe_bindings,
             },
             StoredLayout::Legacy(placements) => Self {
                 placements,
                 bindings: BTreeMap::new(),
                 custom_buttons: Vec::new(),
+                layers: Vec::new(),
+                active_layer: 0,
+                swipe_bindings: BTreeMap::new(),
             },
         })
     }
@@ -204,6 +252,77 @@ impl TouchLayout {
         }
     }
 
+    /// Returns the configured layers. An empty list behaves as one implicit default layer.
+    pub fn layers(&self) -> &[TouchLayer] { &self.layers }
+
+    /// Selects a valid layer index; invalid indices leave the current selection unchanged.
+    pub fn set_active_layer(&mut self, index: usize) -> bool {
+        if index >= self.layers.len() { return false; }
+        self.active_layer = index;
+        true
+    }
+
+    pub fn active_layer(&self) -> usize { self.active_layer }
+
+    /// Replaces layers after validating names, visibility ids and switch destinations.
+    pub fn set_layers(&mut self, mut layers: Vec<TouchLayer>) -> bool {
+        if layers.len() > 16 { return false; }
+        for layer in &mut layers {
+            layer.name = layer.name.trim().to_owned();
+            layer.visible_controls.sort();
+            layer.visible_controls.dedup();
+            if layer.name.is_empty() || layer.name.chars().count() > 24
+                || layer.visible_controls.len() > 64
+                || layer.visible_controls.iter().any(|name| name.is_empty() || name.len() > 64)
+                || layer.switch_to.is_some_and(|target| target >= layers.len())
+            { return false; }
+        }
+        if layers.iter().enumerate().any(|(i, layer)| layers[..i].iter().any(|other| other.name == layer.name)) { return false; }
+        self.layers = layers;
+        self.active_layer = self.active_layer.min(self.layers.len().saturating_sub(1));
+        true
+    }
+
+    /// Configures one control's directional swipe bindings.
+    pub fn set_swipe_bindings(&mut self, name: &str, mut bindings: Vec<TouchSwipeBinding>) -> bool {
+        if name.is_empty() || name.len() > 64 || bindings.len() > 4 { return false; }
+        bindings.sort_by_key(|entry| entry.direction);
+        if bindings.windows(2).any(|pair| pair[0].direction == pair[1].direction) { return false; }
+        if bindings.iter().any(|entry| entry.binding.keys.len() > 8
+            || entry.binding.mouse_buttons.len() > 8
+            || entry.binding.keys.iter().any(|key| !(0x04..=0xe7).contains(key))
+            || entry.binding.mouse_buttons.iter().any(|button| !(1..=8).contains(button))
+            || (entry.binding.keys.is_empty() && entry.binding.mouse_buttons.is_empty()))
+        { return false; }
+        if bindings.is_empty() { self.swipe_bindings.remove(name); }
+        else { self.swipe_bindings.insert(name.to_owned(), bindings); }
+        true
+    }
+
+    pub fn swipe_bindings(&self, name: &str) -> &[TouchSwipeBinding] {
+        self.swipe_bindings.get(name).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// Adds a captured keyboard usage to a control mapping, deduplicating and bounding it.
+    pub fn capture_key(&mut self, name: &str, key: u16) -> bool {
+        if !(0x04..=0xe7).contains(&key) { return false; }
+        let mut binding = self.binding(name).cloned().unwrap_or_default();
+        if !binding.keys.contains(&key) && binding.keys.len() >= 8 { return false; }
+        binding.keys.push(key);
+        self.set_binding(name, binding);
+        true
+    }
+
+    /// Adds a captured mouse button to a control mapping.
+    pub fn capture_mouse_button(&mut self, name: &str, button: u8) -> bool {
+        if !(1..=8).contains(&button) { return false; }
+        let mut binding = self.binding(name).cloned().unwrap_or_default();
+        if !binding.mouse_buttons.contains(&button) && binding.mouse_buttons.len() >= 8 { return false; }
+        binding.mouse_buttons.push(button);
+        self.set_binding(name, binding);
+        true
+    }
+
     /// User-created buttons in stable slot order (maximum 22).
     pub fn custom_buttons(&self) -> &[CustomTouchButton] {
         &self.custom_buttons
@@ -304,6 +423,19 @@ impl TouchLayout {
             known && placement.position.iter().all(|v| f32::from(*v) <= UNITS)
         });
         self.custom_buttons.truncate(22);
+        self.layers.truncate(16);
+        if self.layers.iter().enumerate().any(|(i, layer)| layer.name.is_empty() || layer.name.chars().count() > 24 || layer.switch_to.is_some_and(|target| target >= self.layers.len()) || self.layers[..i].iter().any(|other| other.name == layer.name)) {
+            self.layers.clear();
+        }
+        self.active_layer = self.active_layer.min(self.layers.len().saturating_sub(1));
+        self.swipe_bindings.retain(|name, entries| !name.is_empty() && entries.len() <= 4 && {
+            entries.sort_by_key(|entry| entry.direction);
+            !entries.windows(2).any(|pair| pair[0].direction == pair[1].direction)
+                && entries.iter().all(|entry| entry.binding.keys.len() <= 8 && entry.binding.mouse_buttons.len() <= 8
+                    && entry.binding.keys.iter().all(|key| (0x04..=0xe7).contains(key))
+                    && entry.binding.mouse_buttons.iter().all(|button| (1..=8).contains(button))
+                    && (!entry.binding.keys.is_empty() || !entry.binding.mouse_buttons.is_empty()))
+        });
         self.bindings.retain(|name, binding| {
             (names.contains(name.as_str()) || name.strip_prefix("custom_").and_then(|v| v.parse::<usize>().ok()).is_some_and(|slot| slot < self.custom_buttons.len())) && binding.keys.len() <= 8
                 && binding.mouse_buttons.len() <= 8
@@ -479,6 +611,41 @@ mod tests {
         assert_eq!(restored.custom_buttons()[0].label, "Jump");
         assert_eq!(restored.position("custom_0"), Some([0.3, 0.7]));
         assert!(restored.binding("custom_0").unwrap().toggle);
+    }
+
+    #[test]
+    fn touch_layers_swipes_and_capture_helpers_round_trip() {
+        let mut layout = TouchLayout::default();
+        assert!(layout.capture_key("custom_0", 0x2c));
+        assert!(layout.capture_mouse_button("custom_0", 1));
+        assert!(layout.set_layers(vec![
+            TouchLayer { name: "Combat".into(), visible_controls: vec!["attack".into()], switch_to: Some(1) },
+            TouchLayer { name: "Build".into(), visible_controls: vec!["use".into()], switch_to: Some(0) },
+        ]));
+        assert!(layout.set_active_layer(1));
+        assert!(layout.set_swipe_bindings("custom_0", vec![
+            TouchSwipeBinding { direction: TouchSwipeDirection::Up, binding: TouchBinding { keys: vec![0x2c], ..Default::default() } }
+        ]));
+        let mut options = SettingsOptions::default();
+        options.set_touch_layout(layout);
+        let restored = SettingsOptions::decode(&serde_json::to_vec(&options).unwrap()).unwrap();
+        let layout = restored.touch_layout();
+        assert_eq!(layout.active_layer(), 1);
+        assert_eq!(layout.layers().len(), 2);
+        assert_eq!(layout.binding("custom_0").unwrap().keys, [0x2c]);
+        assert_eq!(layout.swipe_bindings("custom_0")[0].direction, TouchSwipeDirection::Up);
+    }
+
+    #[test]
+    fn invalid_swipe_codes_and_layer_targets_are_rejected() {
+        let mut layout = TouchLayout::default();
+        assert!(!layout.capture_key("jump", 0x03));
+        assert!(!layout.capture_mouse_button("jump", 9));
+        assert!(!layout.set_layers(vec![TouchLayer { name: "Bad".into(), switch_to: Some(2), ..Default::default() }]));
+        assert!(!layout.set_swipe_bindings("jump", vec![TouchSwipeBinding {
+            direction: TouchSwipeDirection::Left,
+            binding: TouchBinding { keys: vec![0x03], ..Default::default() },
+        }]));
     }
 
     #[test]
