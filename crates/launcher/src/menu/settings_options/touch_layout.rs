@@ -326,6 +326,7 @@ impl TouchLayout {
             layer.name = layer.name.trim().to_owned();
             layer.visible_controls.sort();
             layer.visible_controls.dedup();
+            layer.visibility_configured |= !layer.visible_controls.is_empty();
             if layer.name.is_empty() || layer.name.chars().count() > 24
                 || layer.visible_controls.len() > 64
                 || layer.visible_controls.iter().any(|name| name.is_empty() || name.len() > 64)
@@ -516,6 +517,7 @@ impl TouchLayout {
             layer.visible_controls.sort();
             layer.visible_controls.dedup();
             layer.visible_controls.truncate(64);
+            layer.visibility_configured |= !layer.visible_controls.is_empty();
         }
         let custom_count = self.custom_buttons.len();
         let valid_control_name = |name: &str| {
