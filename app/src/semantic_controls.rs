@@ -1,5 +1,5 @@
 use semantic_input::identity::InputAuthorityGeneration;
-use std::{collections::HashMap, num::NonZeroU64};
+use std::{collections::{HashMap, HashSet}, num::NonZeroU64};
 
 use bevy::prelude::{Res, ResMut, Resource};
 use semantic_input::{
@@ -297,6 +297,7 @@ enum SemanticTouchTarget {
 pub(crate) struct VirtualTouchBinding {
     pub keys: Vec<u16>,
     pub mouse_buttons: Vec<u8>,
+    pub toggle: bool,
 }
 
 #[derive(Resource, Debug, Default)]
@@ -305,6 +306,7 @@ pub struct SemanticTouchTargets(
     Vec<TouchContact>,
     Vec<u16>,
     HashMap<u16, VirtualTouchBinding>,
+    HashSet<u16>,
 );
 
 impl SemanticTouchTargets {
@@ -343,17 +345,27 @@ impl SemanticTouchTargets {
     /// Records a control a finger pressed this frame, for UI handlers keyed on press edges.
     pub(crate) fn press(&mut self, hit_id: u16) {
         self.2.push(hit_id);
+        if self.3.get(&hit_id).is_some_and(|binding| binding.toggle) {
+            if !self.4.insert(hit_id) {
+                self.4.remove(&hit_id);
+            }
+        }
+    }
+
+    /// Controls whose toggle mapping is currently latched on.
+    pub(crate) fn toggled_controls(&self) -> impl Iterator<Item = u16> + '_ {
+        self.4.iter().copied()
     }
 
     /// Replaces the explicit virtual input map without disturbing active finger ownership.
     pub(crate) fn set_virtual_bindings(
         &mut self,
-        bindings: impl IntoIterator<Item = (u16, Vec<u16>, Vec<u8>)>,
+        bindings: impl IntoIterator<Item = (u16, Vec<u16>, Vec<u8>, bool)>,
     ) {
         let next = bindings
             .into_iter()
-            .map(|(hit_id, keys, mouse_buttons)| {
-                (hit_id, VirtualTouchBinding { keys, mouse_buttons })
+            .map(|(hit_id, keys, mouse_buttons, toggle)| {
+                (hit_id, VirtualTouchBinding { keys, mouse_buttons, toggle })
             })
             .collect::<HashMap<_, _>>();
         if self.3 != next {
