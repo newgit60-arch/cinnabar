@@ -225,6 +225,20 @@ impl TouchLayout {
         Some(slot)
     }
 
+    /// Renames a user-created button without changing its stable hit id or mapping.
+    pub fn rename_custom_button(&mut self, slot: usize, label: impl Into<String>) -> bool {
+        let label = label.into();
+        let label = label.trim();
+        if label.is_empty() || label.chars().count() > 24 {
+            return false;
+        }
+        let Some(button) = self.custom_buttons.get_mut(slot) else {
+            return false;
+        };
+        button.label = label.to_owned();
+        true
+    }
+
     /// Removes a custom button and compacts the remaining slots and their saved mappings.
     pub fn remove_custom_button(&mut self, slot: usize) -> bool {
         if slot >= self.custom_buttons.len() {
