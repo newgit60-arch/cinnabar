@@ -773,7 +773,9 @@ fn install_layer_visibility_bindings(value: &mut serde_json::Value) {
         serde_json::Value::Object(object) => {
             let control = object.get("$control").and_then(serde_json::Value::as_str)
                 .or_else(|| object.get("button_mappings").and_then(serde_json::Value::as_array)
-                    .and_then(|items| items.iter().find_map(|item| item["to_button_id"].as_str())));
+                    .and_then(|items| items.iter().find_map(|item| {
+                        item["to_button_id"].as_str().filter(|id| id.starts_with("cinnabar.touch."))
+                    })));
             if let Some(name) = control.and_then(|id| id.strip_prefix("cinnabar.touch.")) {
                 let binding = serde_json::json!({
                     "binding_name": format!("#touch_layer_visible_{name}"),
