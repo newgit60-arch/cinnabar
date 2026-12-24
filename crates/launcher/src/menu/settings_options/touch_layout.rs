@@ -621,8 +621,8 @@ mod tests {
         assert!(layout.capture_key("custom_0", 0x2c));
         assert!(layout.capture_mouse_button("custom_0", 1));
         assert!(layout.set_layers(vec![
-            TouchLayer { name: "Combat".into(), visible_controls: vec!["attack".into()], switch_to: Some(1) },
-            TouchLayer { name: "Build".into(), visible_controls: vec!["use".into()], switch_to: Some(0) },
+            TouchLayer { name: "Combat".into(), visible_controls: vec!["attack".into()], switch_control: Some("custom_0".into()), switch_to: Some(1) },
+            TouchLayer { name: "Build".into(), visible_controls: vec!["use".into()], switch_control: Some("custom_0".into()), switch_to: Some(0) },
         ]));
         assert!(layout.set_active_layer(1));
         assert!(layout.set_swipe_bindings("custom_0", vec![
