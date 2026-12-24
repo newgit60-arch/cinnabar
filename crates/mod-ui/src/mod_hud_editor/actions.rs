@@ -55,19 +55,8 @@ impl HudEditor {
             "hud.delete_custom" => {
                 self.cancel_pointer_input();
                 self.settle_anchor_motion();
-                if let Some(index) = self.selected
-                    && self.draft.cards.get(index).is_some_and(|card| card.id.starts_with("custom_"))
-                {
+                if let Some(index) = self.draft.cards.iter().rposition(|card| card.id.starts_with("custom_")) {
                     self.draft.cards.remove(index);
-                    let mut custom: Vec<_> = self.draft.cards.iter_mut()
-                        .filter(|card| card.id.starts_with("custom_"))
-                        .collect();
-                    custom.sort_by_key(|card| card.id.strip_prefix("custom_")
-                        .and_then(|value| value.parse::<usize>().ok()).unwrap_or(usize::MAX));
-                    for (slot, card) in custom.into_iter().enumerate() {
-                        card.id = format!("custom_{slot}");
-                        card.editor_label = format!("Button {}", slot + 1);
-                    }
                     self.selected = None;
                     self.catalog = None;
                     self.data_dirty = true;
