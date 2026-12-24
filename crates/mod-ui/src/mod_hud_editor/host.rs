@@ -58,6 +58,20 @@ impl HudEditor {
     pub fn draft(&self) -> &Hud {
         &self.draft
     }
+    /// Hidden card ids in the current draft, for host-owned visibility profiles.
+    pub fn hidden_card_ids(&self) -> Vec<String> {
+        self.hidden.iter().cloned().collect()
+    }
+
+    /// Replaces visibility from an external profile without creating an edit in its history.
+    pub fn replace_hidden_card_ids(&mut self, hidden: impl IntoIterator<Item = String>) {
+        let hidden: std::collections::HashSet<String> = hidden.into_iter().collect();
+        self.hidden = hidden.clone();
+        self.committed_hidden = hidden.clone();
+        self.history = history::History::new(&self.draft, &hidden);
+        self.data_dirty = true;
+    }
+
     /// Selected card identity, used by host editors to attach control-specific actions.
     pub fn selected_card_id(&self) -> Option<&str> {
         self.selected.and_then(|index| self.draft.cards.get(index)).map(|card| card.id.as_str())
