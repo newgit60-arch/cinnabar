@@ -48,6 +48,8 @@ pub struct TouchBinding {
 pub struct TouchLayer {
     pub name: String,
     pub visible_controls: Vec<String>,
+    /// Whether the visible list is explicit; false means all controls are visible.
+    pub visibility_configured: bool,
     /// Control name whose tap activates this layer's switch target.
     pub switch_control: Option<String>,
     /// Optional layer activated when this layer's switch control is tapped.
@@ -263,6 +265,44 @@ impl TouchLayout {
     }
 
     pub fn active_layer(&self) -> usize { self.active_layer }
+
+    /// Adds a named layer and selects it, preserving the current layer's visibility profile.
+    pub fn add_layer(&mut self, name: impl Into<String>) -> Option<usize> {
+        if self.layers.len() >= 16 { return None; }
+        let name = name.into().trim().to_owned();
+        if name.is_empty() || name.chars().count() > 24
+            || self.layers.iter().any(|layer| layer.name == name) { return None; }
+        self.layers.push(TouchLayer { name, ..Default::default() });
+        self.active_layer = self.layers.len() - 1;
+        Some(self.active_layer)
+    }
+
+    /// Removes the selected layer; a sole remaining layer is retained.
+    pub fn remove_active_layer(&mut self) -> bool {
+        if self.layers.len() <= 1 || self.active_layer >= self.layers.len() { return false; }
+        self.layers.remove(self.active_layer);
+        self.active_layer = self.active_layer.min(self.layers.len() - 1);
+        for layer in &mut self.layers {
+            if let Some(target) = layer.switch_to {
+                layer.switch_to = if target == self.active_layer { None }
+                    else if target > self.active_layer { Some(target - 1) } else { Some(target) };
+            }
+        }
+        true
+    }
+
+    /// Sets the selected layer's explicit visibility list, including an empty (hide all) list.
+    pub fn set_active_layer_visibility(&mut self, mut visible: Vec<String>) {
+        if self.layers.is_empty() {
+            self.layers.push(TouchLayer { name: "Default".into(), ..Default::default() });
+            self.active_layer = 0;
+        }
+        visible.sort();
+        visible.dedup();
+        let layer = &mut self.layers[self.active_layer];
+        layer.visible_controls = visible;
+        layer.visibility_configured = true;
+    }
 
     /// Replaces layers after validating names, visibility ids and switch destinations.
     pub fn set_layers(&mut self, mut layers: Vec<TouchLayer>) -> bool {
