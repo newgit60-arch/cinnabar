@@ -351,11 +351,17 @@ impl UiPresentationRuntime {
             "hud.layer_delete" => { self.screens.touch.saved.remove_active_layer(); }
             "hud.layer_switch" => {
                 if let Some(name) = self.touch_editor_selected_control_name() {
-                    let count = self.screens.touch.saved.layers().len();
-                    if count > 1 {
-                        let active = self.screens.touch.saved.active_layer();
-                        let target = (active + 1) % count;
-                        self.screens.touch.saved.set_active_layer_switch(Some(name), Some(target));
+                    let active = self.screens.touch.saved.active_layer();
+                    let current = self.screens.touch.saved.layers().get(active)
+                        .and_then(|layer| layer.switch_control.as_deref());
+                    if current == Some(name.as_str()) {
+                        self.screens.touch.saved.set_active_layer_switch(None, None);
+                    } else {
+                        let count = self.screens.touch.saved.layers().len();
+                        if count > 1 {
+                            let target = (active + 1) % count;
+                            self.screens.touch.saved.set_active_layer_switch(Some(name), Some(target));
+                        }
                     }
                 }
             }
