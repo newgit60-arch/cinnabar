@@ -174,6 +174,17 @@ pub(super) fn catalog(
         let mut bounds = button(&format!("hud.card:{index}"), size, [0.; 2], border);
         bounds["bindings"] = json!([{"binding_name":format!("#card_{index}_offset"),"binding_name_override":"#offset"}, visible.clone()]);
         controls.push(named(&format!("bounds_{index}"), bounds));
+        // This visibility toggle remains reachable even when the card itself is hidden.
+        let mut visibility_label = label(style, "◉", [18., 12.], [0.; 2]);
+        visibility_label["text_alignment"] = json!("center");
+        let mut visibility = button(
+            &format!("hud.visibility:{index}"),
+            [20., 16.],
+            [size[0] - 20., 0.],
+            vec![named("text", visibility_label)],
+        );
+        visibility["layer"] = json!(30);
+        controls.push(named(&format!("visibility_{index}"), visibility));
         if hud.resizable {
             for corner in 0..4 {
                 let offset: [f64; 2] = std::array::from_fn(|axis| {
