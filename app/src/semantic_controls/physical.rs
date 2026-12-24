@@ -459,6 +459,11 @@ fn virtual_touch_keyboard_mouse(
             mouse_buttons.extend_from_slice(&binding.mouse_buttons);
         }
     }
+    // Directional swipes are discrete taps, merged with held virtual controls for this frame.
+    for (pulse_keys, pulse_buttons) in targets.take_virtual_pulses() {
+        keys.extend(pulse_keys);
+        mouse_buttons.extend(pulse_buttons);
+    }
     keys.sort_unstable();
     keys.dedup();
     mouse_buttons.sort_unstable();
