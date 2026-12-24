@@ -330,4 +330,53 @@ fn valid_position(position: [f32; 2]) -> bool {
 }
 
 #[cfg(test)]
+mod swipe_tests {
+    use super::*;
+
+    fn action_region(hit_id: u16) -> TouchControlRegion {
+        TouchControlRegion {
+            hit_id,
+            bounds: TouchBounds { min: [0.0, 0.0], max: [1.0, 1.0] },
+        }
+    }
+
+    #[test]
+    fn completed_swipe_is_classified_from_its_start_and_end() {
+        let mut state = TouchControlState::default();
+        assert!(state.begin(1, [0.5, 0.8], 1, Some(action_region(touch::JUMP))));
+        assert!(state.move_to(1, [0.5, 0.2], 2));
+        let _ = state.end(1);
+        assert_eq!(state.take_swipes(), [TouchSwipe {
+            hit_id: touch::JUMP,
+            direction: TouchSwipeDirection::Up,
+        }]);
+        assert!(state.take_swipes().is_empty());
+    }
+
+    #[test]
+    fn short_movement_remains_a_tap_not_a_swipe() {
+        let mut state = TouchControlState::default();
+        assert!(state.begin(1, [0.5, 0.5], 1, Some(action_region(touch::ATTACK))));
+        assert!(state.move_to(1, [0.51, 0.5], 2));
+        assert!(state.end(1).is_some());
+        assert!(state.take_swipes().is_empty());
+    }
+
+    #[test]
+    fn simultaneous_contacts_keep_independent_swipe_directions() {
+        let mut state = TouchControlState::default();
+        assert!(state.begin(1, [0.5, 0.8], 1, Some(action_region(touch::JUMP))));
+        assert!(state.begin(2, [0.2, 0.5], 2, Some(action_region(touch::USE))));
+        state.move_to(1, [0.5, 0.2], 3);
+        state.move_to(2, [0.8, 0.5], 4);
+        state.end(1);
+        state.end(2);
+        assert_eq!(state.take_swipes(), [
+            TouchSwipe { hit_id: touch::JUMP, direction: TouchSwipeDirection::Up },
+            TouchSwipe { hit_id: touch::USE, direction: TouchSwipeDirection::Right },
+        ]);
+    }
+}
+
+#[cfg(test)]
 mod tests;
