@@ -392,11 +392,12 @@ mod tests {
         let mut options = SettingsOptions::default();
         options.set_touch_layout(layout);
         let restored = SettingsOptions::decode(&serde_json::to_vec(&options).unwrap()).unwrap();
-        assert_eq!(restored.touch_layout().binding("sprint").unwrap().toggle, true);
+        assert!(restored.touch_layout().binding("sprint").unwrap().toggle);
 
         let legacy = SettingsOptions::decode(
             br#"{"touch_layout":{"bindings":{"sprint":{"keys":[224],"mouse_buttons":[]}}}}"#,
-        ).unwrap();
+        )
+        .unwrap();
         assert!(!legacy.touch_layout().binding("sprint").unwrap().toggle);
     }
 
