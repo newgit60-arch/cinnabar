@@ -794,6 +794,7 @@ fn install_layer_visibility_bindings(value: &mut serde_json::Value) {
 fn touch_control_name(hit_id: u16) -> Option<String> {
     CONTROLS.iter().chain(UTILITY_ACTIONS).find_map(|(name, id)| (*id == hit_id).then(|| (*name).to_owned()))
         .or_else(|| touch::custom_button_slot(hit_id).map(|slot| format!("custom_{slot}")))
+        .or_else(|| touch::mod_button_slot(hit_id).map(|slot| format!("mod_{slot}")))
 }
 
 /// Only permanent controls and mod buttons participate in saved placement and the editor.
