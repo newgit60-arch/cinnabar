@@ -34,7 +34,7 @@ struct TouchFrame {
     /// Controls a finger newly captured, even if it lifted again in the same frame.
     pressed: Vec<u16>,
     /// Mod buttons whose finger lifted inside them, in completion order.
-    mod_taps: Vec<u16>,
+    mod_taps: Vec<(u64, u16)>,
     /// Fingers cancelled this frame, whose ids may already carry a new press.
     cancelled: Vec<u64>,
 }
@@ -114,7 +114,7 @@ fn apply_touch_events(
                         .filter(|id| touch::mod_button_slot(*id).is_some())
                     {
                         if region(position).map(|hit| hit.hit_id) == Some(hit_id) {
-                            frame.mod_taps.push(hit_id);
+                            frame.mod_taps.push((id, hit_id));
                         }
                         continue;
                     }
@@ -258,7 +258,7 @@ pub(crate) fn drive_gameplay_touch_targets(
     let TouchFrame {
         mut lifted,
         pressed,
-        mod_taps,
+        mut mod_taps,
         cancelled,
     } = match apply_touch_events(&mut state, events, |position| {
         presentation.gameplay_touch_region(position, size)
@@ -320,6 +320,10 @@ pub(crate) fn drive_gameplay_touch_targets(
             presentation.touch_swipe_binding(swipe.hit_id, swipe.direction)
         {
             targets.pulse_virtual(keys, buttons);
+            // A configured swipe replaces the source button's ordinary tap. If no
+            // directional mapping exists, the original tap behavior is preserved.
+            lifted.retain(|sample| sample.contact_id != swipe.contact_id);
+            mod_taps.retain(|(contact_id, _)| *contact_id != swipe.contact_id);
         }
     }
     for hit_id in pressed {
@@ -329,10 +333,10 @@ pub(crate) fn drive_gameplay_touch_targets(
     if mod_buttons_covered {
         cancel_mod_button_contacts(&mut state);
     } else {
-        for hit_id in mod_taps {
+        for (contact_id, hit_id) in mod_taps {
             presentation.activate_touch_layer_for_control(hit_id);
             targets.pulse(TouchContact {
-                contact_id: u64::from(hit_id),
+                contact_id,
                 activity_sequence: 0,
                 position: [0.0; 2],
                 delta: [0.0; 2],
