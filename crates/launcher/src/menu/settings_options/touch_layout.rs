@@ -344,6 +344,12 @@ impl TouchLayout {
     pub fn set_swipe_bindings(&mut self, name: &str, mut bindings: Vec<TouchSwipeBinding>) -> bool {
         if name.is_empty() || name.len() > 64 || bindings.len() > 4 { return false; }
         bindings.sort_by_key(|entry| entry.direction);
+        for entry in &mut bindings {
+            entry.binding.keys.sort_unstable();
+            entry.binding.keys.dedup();
+            entry.binding.mouse_buttons.sort_unstable();
+            entry.binding.mouse_buttons.dedup();
+        }
         if bindings.windows(2).any(|pair| pair[0].direction == pair[1].direction) { return false; }
         if bindings.iter().any(|entry| entry.binding.toggle
             || entry.binding.keys.len() > 8
@@ -539,6 +545,12 @@ impl TouchLayout {
         }
         self.swipe_bindings.retain(|name, entries| valid_control_name(name) && entries.len() <= 4 && {
             entries.sort_by_key(|entry| entry.direction);
+            for entry in entries.iter_mut() {
+                entry.binding.keys.sort_unstable();
+                entry.binding.keys.dedup();
+                entry.binding.mouse_buttons.sort_unstable();
+                entry.binding.mouse_buttons.dedup();
+            }
             !entries.windows(2).any(|pair| pair[0].direction == pair[1].direction)
                 && entries.iter().all(|entry| !entry.binding.toggle && entry.binding.keys.len() <= 8 && entry.binding.mouse_buttons.len() <= 8
                     && entry.binding.keys.iter().all(|key| (0x04..=0xe7).contains(key))
