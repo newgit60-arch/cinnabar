@@ -26,6 +26,54 @@ impl HudEditor {
             }]);
         }
         match action {
+            "hud.add_custom" => {
+                self.cancel_pointer_input();
+                self.settle_anchor_motion();
+                if self.draft.cards.len() < ui::mod_hud::MAX_HUD_CARDS {
+                    let slot = (0..22).find(|slot| {
+                        !self.draft.cards.iter().any(|card| card.id == format!("custom_{slot}"))
+                    });
+                    if let Some(slot) = slot {
+                        self.draft.cards.push(ui::mod_hud::Card {
+                            id: format!("custom_{slot}"),
+                            editor_label: format!("Button {}", slot + 1),
+                            editor_size: Some([44., 32.]),
+                            anchor: ui::mod_hud::Anchor::Center,
+                            position: Some([0.5, 0.5]),
+                            reset_anchor: Some(ui::mod_hud::Anchor::Center),
+                            reset_offset: Some([0., 0.]),
+                            reset_scale: Some(1.),
+                            ..Default::default()
+                        });
+                        self.selected = Some(self.draft.cards.len() - 1);
+                        self.catalog = None;
+                        self.data_dirty = true;
+                        self.checkpoint();
+                    }
+                }
+            }
+            "hud.delete_custom" => {
+                self.cancel_pointer_input();
+                self.settle_anchor_motion();
+                if let Some(index) = self.selected
+                    && self.draft.cards.get(index).is_some_and(|card| card.id.starts_with("custom_"))
+                {
+                    self.draft.cards.remove(index);
+                    let mut custom: Vec<_> = self.draft.cards.iter_mut()
+                        .filter(|card| card.id.starts_with("custom_"))
+                        .collect();
+                    custom.sort_by_key(|card| card.id.strip_prefix("custom_")
+                        .and_then(|value| value.parse::<usize>().ok()).unwrap_or(usize::MAX));
+                    for (slot, card) in custom.into_iter().enumerate() {
+                        card.id = format!("custom_{slot}");
+                        card.editor_label = format!("Button {}", slot + 1);
+                    }
+                    self.selected = None;
+                    self.catalog = None;
+                    self.data_dirty = true;
+                    self.checkpoint();
+                }
+            }
             "hud.grid" | "hud.snap" => {
                 self.cancel_drag();
                 if action == "hud.grid" {
