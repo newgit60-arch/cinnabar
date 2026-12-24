@@ -116,6 +116,57 @@ impl UiPresentationRuntime {
         self.screens.touch.enabled
     }
 
+    /// Installs the saved touch geometry and virtual input mappings from launcher settings.
+    pub fn set_touch_layout(&mut self, layout: launcher::menu::settings_options::touch_layout::TouchLayout) {
+        self.screens.touch.saved = layout;
+        self.screens.touch.base_viewport = None;
+        self.screens.touch.editor_viewport = None;
+    }
+
+    /// The explicitly configured per-control virtual key and mouse bindings.
+    pub fn touch_virtual_bindings(&self) -> Vec<(u16, Vec<u16>, Vec<u8>)> {
+        self.screens.touch.saved.bindings().filter_map(|(name, binding)| {
+            let hit_id = match name {
+                "jump" => touch::JUMP,
+                "sneak" => touch::SNEAK,
+                "sprint" => touch::SPRINT,
+                "attack" => touch::ATTACK,
+                "use" => touch::USE,
+                "perspective" => touch::PERSPECTIVE,
+                "hotbar_1" => touch::HOTBAR_1,
+                "hotbar_2" => touch::HOTBAR_2,
+                "hotbar_3" => touch::HOTBAR_3,
+                "hotbar_4" => touch::HOTBAR_4,
+                "hotbar_5" => touch::HOTBAR_5,
+                "hotbar_6" => touch::HOTBAR_6,
+                "hotbar_7" => touch::HOTBAR_7,
+                "hotbar_8" => touch::HOTBAR_8,
+                "hotbar_9" => touch::HOTBAR_9,
+                "hotbar_previous" => touch::HOTBAR_PREVIOUS,
+                "hotbar_next" => touch::HOTBAR_NEXT,
+                "menu" => touch::MENU,
+                "back" => touch::BACK,
+                "inventory" => touch::INVENTORY,
+                "chat" => touch::CHAT,
+                "emote" => touch::EMOTE,
+                "utilities" => touch::UTILITIES,
+                "debug_overlay" => touch::DEBUG_OVERLAY,
+                "player_list" => touch::PLAYER_LIST,
+                "dismiss_utilities" => touch::DISMISS_UTILITIES,
+                "ui_up" => touch::UI_UP,
+                "ui_down" => touch::UI_DOWN,
+                "ui_left" => touch::UI_LEFT,
+                "ui_right" => touch::UI_RIGHT,
+                "ui_accept" => touch::UI_ACCEPT,
+                "ui_cancel" => touch::UI_CANCEL,
+                "ui_tab_next" => touch::UI_TAB_NEXT,
+                "ui_tab_previous" => touch::UI_TAB_PREVIOUS,
+                _ => return None,
+            };
+            Some((hit_id, binding.keys.clone(), binding.mouse_buttons.clone()))
+        }).collect()
+    }
+
     /// Sets on-screen touch control opacity as a bounded percentage (`15..=100`).
     pub(super) fn set_touch_controls_opacity(&mut self, percent: u8) -> bool {
         let opacity = TouchOpacityPercent(percent.clamp(
