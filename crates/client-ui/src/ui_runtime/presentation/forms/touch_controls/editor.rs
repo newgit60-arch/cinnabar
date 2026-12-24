@@ -308,10 +308,28 @@ impl UiPresentationRuntime {
     }
     /// A completed transaction: Save returns its layout; Cancel returns no replacement.
     pub fn take_touch_editor_result(&mut self) -> Option<Option<TouchLayout>> {
+        let custom_buttons: Vec<(usize, String)> = self.screens.touch.editor.as_ref()?
+            .draft().cards.iter().filter_map(|card| {
+                let slot = card.id.strip_prefix("custom_")?.parse::<usize>().ok()?;
+                Some((slot, card.editor_name().to_owned()))
+            }).collect();
         let result = self.screens.touch.editor.as_mut()?.take_result()?;
         let layout = result.saved.then(|| {
-            // Placements of mod buttons not presented now survive the replacement.
+            // The editor owns custom-button creation/deletion; reconcile definitions before
+            // applying the same transaction's geometry so ids, mappings and placements agree.
             let mut layout = self.screens.touch.saved.clone();
+            let desired = custom_buttons.len();
+            while layout.custom_buttons().len() > desired {
+                let last = layout.custom_buttons().len() - 1;
+                layout.remove_custom_button(last);
+            }
+            for (slot, label) in custom_buttons {
+                while layout.custom_buttons().len() <= slot {
+                    let next = layout.custom_buttons().len();
+                    let _ = layout.add_custom_button(format!("Button {}", next + 1));
+                }
+                layout.rename_custom_button(slot, label);
+            }
             layout.retain(|name| {
                 (ui::mod_touch::is_placement_name(name)
                     || name.strip_prefix("custom_").and_then(|slot| slot.parse::<usize>().ok())
