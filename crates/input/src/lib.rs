@@ -78,6 +78,23 @@ pub mod touch {
     /// The classic D-pad; the contact delta is the digital direction of the cell under the
     /// finger, positive Y forward.
     pub const DPAD: u16 = 41;
+    /// Custom virtual buttons are independent gameplay controls with normal held/toggle
+    /// semantics. Their ids are stable and separate from mod-owned tap buttons.
+    pub const CUSTOM_BUTTONS: std::ops::Range<u16> = 42..64;
+    /// The stable hit id for a custom virtual button slot.
+    pub fn custom_button(slot: usize) -> Option<u16> {
+        u16::try_from(slot)
+            .ok()
+            .and_then(|slot| CUSTOM_BUTTONS.start.checked_add(slot))
+            .filter(|id| CUSTOM_BUTTONS.contains(id))
+    }
+    /// The custom virtual button slot named by a hit id.
+    pub fn custom_button_slot(hit_id: u16) -> Option<usize> {
+        CUSTOM_BUTTONS
+            .contains(&hit_id)
+            .then(|| usize::from(hit_id - CUSTOM_BUTTONS.start))
+    }
+
     /// Mod-registered buttons, one per presented slot. They complete as taps in the app and
     /// never enter the gameplay router's layout.
     pub const MOD_BUTTONS: std::ops::Range<u16> = 64..80;
