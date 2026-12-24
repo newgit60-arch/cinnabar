@@ -391,6 +391,7 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
     // virtual desktop controls alongside the touch joystick and look contacts.
     if mode == Some(semantic_input::InputMode::Touch) {
         keyboard_mouse = virtual_touch_keyboard_mouse(&touches, &touch_targets);
+        route_virtual_touch_look(&mut touches, &touch_targets);
     }
     let touch_presses = routed_touch_presses(touch_targets.pressed_controls(), &holding, &touches);
     TranslatedDeviceFrame {
@@ -409,6 +410,20 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
 use client_shell::physical_input::{TRANSLATED_GAMEPAD_BUTTONS, keyboard_usage, mouse_button_code};
 
 
+
+
+/// Suppresses the legacy direct touch-action binding for controls with an explicit virtual
+/// mapping. Their finger remains a look contact, preserving drag-to-look without double firing.
+fn route_virtual_touch_look(touches: &mut [TouchContact], targets: &SemanticTouchTargets) {
+    for contact in touches {
+        if contact
+            .hit_id
+            .is_some_and(|hit_id| targets.virtual_binding(hit_id).is_some())
+        {
+            contact.hit_id = Some(semantic_input::touch::LOOK_SURFACE);
+        }
+    }
+}
 
 /// Aggregates all active finger owners into one vanilla keyboard/mouse state. Recomputing from
 /// the full contact set means lifting one of two fingers holding the same control cannot release
