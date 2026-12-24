@@ -139,3 +139,41 @@ impl HudEditor {
         Some(Vec::new())
     }
 }
+
+
+#[cfg(test)]
+mod custom_touch_button_tests {
+    use super::*;
+
+    #[test]
+    fn add_and_delete_actions_edit_only_custom_cards() {
+        let mut editor = HudEditor::new(&Hud {
+            scale_range: Some([0.5, 2.0]),
+            ..Hud::default()
+        }).unwrap();
+        editor.action("hud.add_custom", &mut []).unwrap();
+        assert_eq!(editor.draft().cards.len(), 1);
+        assert_eq!(editor.draft().cards[0].id, "custom_0");
+        editor.action("hud.add_custom", &mut []).unwrap();
+        assert_eq!(editor.draft().cards[1].id, "custom_1");
+        editor.action("hud.delete_custom", &mut []).unwrap();
+        assert_eq!(editor.draft().cards.len(), 1);
+        assert_eq!(editor.draft().cards[0].id, "custom_0");
+    }
+
+    #[test]
+    fn add_action_respects_custom_button_slot_limit() {
+        let cards = (0..22).map(|slot| ui::mod_hud::Card {
+            id: format!("custom_{slot}"),
+            editor_label: format!("Button {}", slot + 1),
+            ..Default::default()
+        }).collect();
+        let mut editor = HudEditor::new(&Hud {
+            cards,
+            scale_range: Some([0.5, 2.0]),
+            ..Hud::default()
+        }).unwrap();
+        editor.action("hud.add_custom", &mut []).unwrap();
+        assert_eq!(editor.draft().cards.len(), 22);
+    }
+}
