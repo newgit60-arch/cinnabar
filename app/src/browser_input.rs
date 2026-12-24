@@ -42,10 +42,35 @@ pub(crate) fn sample_input(
     world: Res<session_world::ClientWorld>,
     options: Res<BrowserOptions>,
     mut controls: ResMut<client_state::GameplayScreenControls>,
+    mut presentation: ResMut<client_shell::ui_resources::UiPresentationResource>,
 ) {
     let mut frame = (source.0)();
     frame.window_focus_lost |= world.session.is_none();
     capture.0 = !frame.window_focus_lost;
+    // While the touch editor is capturing a mapping, physical presses belong to the
+    // editor and must not leak through to gameplay or UI shortcuts.
+    let mut captured_keys = Vec::new();
+    let mut captured_mouse = Vec::new();
+    client_shell::ui_resources::update(&mut presentation, |presentation| {
+        if presentation.touch_mapping_capture_active()
+            && let Some(keyboard) = frame.keyboard_mouse.as_mut()
+        {
+            captured_keys.extend(keyboard.key_edges.pressed.iter().copied());
+            captured_mouse.extend(keyboard.mouse_edges.pressed.iter().copied());
+            for key in &captured_keys {
+                presentation.capture_touch_mapping_key(*key);
+            }
+            for button in &captured_mouse {
+                presentation.capture_touch_mapping_mouse(*button);
+            }
+            keyboard.keys.retain(|key| !captured_keys.contains(key));
+            keyboard.key_edges.pressed.retain(|key| !captured_keys.contains(key));
+            keyboard.key_edges.released.retain(|key| !captured_keys.contains(key));
+            keyboard.mouse_buttons.retain(|button| !captured_mouse.contains(button));
+            keyboard.mouse_edges.pressed.retain(|button| !captured_mouse.contains(button));
+            keyboard.mouse_edges.released.retain(|button| !captured_mouse.contains(button));
+        }
+    });
     let pressed = |control| match control {
         semantic_input::PhysicalControl::KeyboardUsage(key) => frame
             .keyboard_mouse
