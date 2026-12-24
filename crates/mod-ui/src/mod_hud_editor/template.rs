@@ -249,8 +249,12 @@ pub(super) fn catalog(
         if hud.scale_range.is_some() {
             let insert_at = actions.len().saturating_sub(2);
             actions.insert(insert_at, ("bind", "Bind"));
-            actions.insert(insert_at + 1, ("add_custom", "Add"));
-            actions.insert(insert_at + 2, ("delete_custom", "Delete"));
+            actions.insert(insert_at + 1, ("swipe_up", "↑"));
+            actions.insert(insert_at + 2, ("swipe_down", "↓"));
+            actions.insert(insert_at + 3, ("swipe_left", "←"));
+            actions.insert(insert_at + 4, ("swipe_right", "→"));
+            actions.insert(insert_at + 5, ("add_custom", "Add"));
+            actions.insert(insert_at + 6, ("delete_custom", "Delete"));
         }
         let slot = 53_f64.min((viewport[0] - 8.).max(0.) / actions.len() as f64);
         let width = actions.len() as f64 * slot + 8.;
