@@ -262,6 +262,23 @@ impl UiPresentationRuntime {
     /// Current editor action, used to defer toolbar taps until the owning finger releases.
     pub fn touch_editor_action_at(&mut self, at: [f32; 2]) -> Option<String> {
         let action = self.screens.touch.editor.as_ref()?.action_at(at)?.to_owned();
+        match action.as_str() {
+            "hud.layer_next" => {
+                let count = self.screens.touch.saved.layers().len();
+                if count == 0 {
+                    self.screens.touch.saved.add_layer("Layer 1");
+                } else {
+                    let next = (self.screens.touch.saved.active_layer() + 1) % count;
+                    self.screens.touch.saved.set_active_layer(next);
+                }
+            }
+            "hud.layer_add" => {
+                let name = format!("Layer {}", self.screens.touch.saved.layers().len() + 1);
+                self.screens.touch.saved.add_layer(name);
+            }
+            "hud.layer_delete" => { self.screens.touch.saved.remove_active_layer(); }
+            _ => {}
+        }
         if action == "hud.bind" || action.starts_with("hud.swipe_") {
             let name = self.screens.touch.editor.as_ref()?.selected_card_id()?.to_owned();
             let target = match action.as_str() {
