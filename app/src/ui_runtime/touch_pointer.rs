@@ -166,8 +166,9 @@ pub(crate) fn emulate_ui_pointer(
     ui: Option<Res<UiRuntimeResource>>,
     player: Option<Res<client_state::PlayerRuntime>>,
     menu: Option<Res<MenuRuntime>>,
-    presentation: Option<Res<client_shell::ui_resources::UiPresentationResource>>,
+    mut presentation: Option<ResMut<client_shell::ui_resources::UiPresentationResource>>,
     mut pointer: Local<TouchPointer>,
+    mut editor_owner: Local<Option<u64>>,
     mut step: Option<ResMut<UiTouchStep>>,
     mut gesture: Option<ResMut<client_shell::platform_text::PointerGesture>>,
 ) {
@@ -185,6 +186,43 @@ pub(crate) fn emulate_ui_pointer(
     };
     // A personal mod panel, including one a mod button opened, and a server experience's modal
     // are operated by pointer too.
+    // The touch layout editor owns its own captured pointer rather than the generic
+    // mouse-emulation path used by ordinary pointer-only screens.
+    if let Some(presentation) = presentation.as_deref_mut().filter(|view| view.touch_editor_open()) {
+        for input in touch_input.read() {
+            let at = [input.position.x, input.position.y];
+            match input.phase {
+                TouchPhase::Started => {
+                    claimed.0.push(input.id);
+                    if editor_owner.is_none() {
+                        *editor_owner = Some(input.id);
+                        presentation.touch_editor_pointer(at, true, true);
+                    }
+                }
+                TouchPhase::Moved if *editor_owner == Some(input.id) => {
+                    presentation.touch_editor_pointer(at, false, true);
+                }
+                TouchPhase::Ended if *editor_owner == Some(input.id) => {
+                    presentation.touch_editor_pointer(at, false, false);
+                    *editor_owner = None;
+                }
+                TouchPhase::Canceled if *editor_owner == Some(input.id) => {
+                    presentation.cancel_touch_editor_pointer();
+                    *editor_owner = None;
+                }
+                _ => {}
+            }
+        }
+        if pointer.lose_screen().is_some() {
+            buttons.write(MouseButtonInput {
+                button: MouseButton::Left,
+                state: ButtonState::Released,
+                window: entity,
+            });
+        }
+        return;
+    }
+    *editor_owner = None;
     let pointer_screen = ui
         .zip(player)
         .is_some_and(|(ui, player)| takes_touch_pointer(&ui, &player, menu.as_deref()))
