@@ -323,6 +323,7 @@ pub(crate) fn drive_gameplay_touch_targets(
         }
     }
     for hit_id in pressed {
+        presentation.activate_touch_layer_for_control(hit_id);
         targets.press(hit_id);
     }
     if mod_buttons_covered {
