@@ -72,6 +72,7 @@ pub struct TouchControlRegion {
 /// A completed directional swipe, classified from the finger's original control.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TouchSwipe {
+    pub contact_id: u64,
     pub hit_id: u16,
     pub direction: TouchSwipeDirection,
 }
@@ -231,8 +232,11 @@ impl TouchControlState {
                 } else {
                     TouchSwipeDirection::Down
                 };
-                self.completed_swipes.push(TouchSwipe { hit_id: region.hit_id, direction });
-                contact.pulse_on_lift = false;
+                self.completed_swipes.push(TouchSwipe {
+                    contact_id: contact.contact_id,
+                    hit_id: region.hit_id,
+                    direction,
+                });
             }
         }
         if !contact.pulse_on_lift {
@@ -352,6 +356,7 @@ mod swipe_tests {
         assert!(state.move_to(1, [0.5, 0.2], 2));
         let _ = state.end(1);
         assert_eq!(state.take_swipes(), [TouchSwipe {
+            contact_id: 1,
             hit_id: touch::JUMP,
             direction: TouchSwipeDirection::Up,
         }]);
@@ -386,8 +391,8 @@ mod swipe_tests {
         state.end(1);
         state.end(2);
         assert_eq!(state.take_swipes(), [
-            TouchSwipe { hit_id: touch::JUMP, direction: TouchSwipeDirection::Up },
-            TouchSwipe { hit_id: touch::USE, direction: TouchSwipeDirection::Right },
+            TouchSwipe { contact_id: 1, hit_id: touch::JUMP, direction: TouchSwipeDirection::Up },
+            TouchSwipe { contact_id: 2, hit_id: touch::USE, direction: TouchSwipeDirection::Right },
         ]);
     }
 }
