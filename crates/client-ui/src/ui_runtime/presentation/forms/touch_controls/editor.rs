@@ -311,10 +311,15 @@ impl UiPresentationRuntime {
     /// Current editor action, used to defer toolbar taps until the owning finger releases.
     pub fn touch_editor_action_at(&mut self, at: [f32; 2]) -> Option<String> {
         let action = self.screens.touch.editor.as_ref()?.action_at(at)?.to_owned();
-        if matches!(action.as_str(), "hud.layer_next" | "hud.layer_add" | "hud.layer_delete") {
+        self.handle_touch_editor_action(&action);
+        Some(action)
+    }
+
+    fn handle_touch_editor_action(&mut self, action: &str) {
+        if matches!(action, "hud.layer_next" | "hud.layer_add" | "hud.layer_delete") {
             self.persist_touch_editor_layer_visibility();
         }
-        match action.as_str() {
+        match action {
             "hud.layer_next" => {
                 let count = self.screens.touch.saved.layers().len();
                 if count == 0 {
@@ -325,7 +330,14 @@ impl UiPresentationRuntime {
                 }
             }
             "hud.layer_add" => {
-                let name = format!("Layer {}", self.screens.touch.saved.layers().len() + 1);
+                let mut suffix = self.screens.touch.saved.layers().len() + 1;
+                let name = loop {
+                    let candidate = format!("Layer {suffix}");
+                    if !self.screens.touch.saved.layers().iter().any(|layer| layer.name == candidate) {
+                        break candidate;
+                    }
+                    suffix += 1;
+                };
                 self.screens.touch.saved.add_layer(name);
             }
             "hud.layer_delete" => { self.screens.touch.saved.remove_active_layer(); }
@@ -341,18 +353,18 @@ impl UiPresentationRuntime {
             }
             _ => {}
         }
-        if matches!(action.as_str(), "hud.layer_next" | "hud.layer_add" | "hud.layer_delete") {
+        if matches!(action, "hud.layer_next" | "hud.layer_add" | "hud.layer_delete") {
             self.refresh_touch_editor_layer_visibility();
         }
         if action == "hud.bind" || action.starts_with("hud.swipe_") {
-            let name = self.touch_editor_selected_control_name()?;
-            let target = match action.as_str() {
+            let Some(name) = self.touch_editor_selected_control_name() else { return };
+            let target = match action {
                 "hud.bind" => name,
                 "hud.swipe_up" => format!("swipe:{name}:up"),
                 "hud.swipe_down" => format!("swipe:{name}:down"),
                 "hud.swipe_left" => format!("swipe:{name}:left"),
                 "hud.swipe_right" => format!("swipe:{name}:right"),
-                _ => return Some(action),
+                _ => return,
             };
             let capture = &mut self.screens.touch.mapping_capture;
             if capture.as_deref() == Some(target.as_str()) {
@@ -361,12 +373,17 @@ impl UiPresentationRuntime {
                 *capture = Some(target);
             }
         }
-        Some(action)
     }
     /// Routes a single captured pointer in window-logical coordinates.
     pub fn touch_editor_pointer(&mut self, at: [f32; 2], pressed: bool, held: bool) {
-        if let Some(editor) = &mut self.screens.touch.editor {
+        let action = if let Some(editor) = &mut self.screens.touch.editor {
             editor.host_pointer(at, pressed, held);
+            editor.take_host_action()
+        } else {
+            None
+        };
+        if let Some(action) = action {
+            self.handle_touch_editor_action(&action);
         }
     }
     /// Cancels a finger independently from Save/Cancel for the whole draft.
