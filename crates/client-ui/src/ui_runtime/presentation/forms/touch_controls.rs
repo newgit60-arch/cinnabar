@@ -271,24 +271,23 @@ impl UiPresentationRuntime {
     ) -> Option<(Vec<u16>, Vec<u8>)> {
         use launcher::menu::settings_options::touch_layout::TouchSwipeDirection as SavedDirection;
         let name = match hit_id {
-            touch::JUMP => "jump", touch::SNEAK => "sneak", touch::SPRINT => "sprint",
-            touch::ATTACK => "attack", touch::USE => "use", touch::PERSPECTIVE => "perspective",
-            touch::HOTBAR_1 => "hotbar_1", touch::HOTBAR_2 => "hotbar_2",
-            touch::HOTBAR_3 => "hotbar_3", touch::HOTBAR_4 => "hotbar_4",
-            touch::HOTBAR_5 => "hotbar_5", touch::HOTBAR_6 => "hotbar_6",
-            touch::HOTBAR_7 => "hotbar_7", touch::HOTBAR_8 => "hotbar_8",
-            touch::HOTBAR_9 => "hotbar_9", touch::HOTBAR_PREVIOUS => "hotbar_previous",
-            touch::HOTBAR_NEXT => "hotbar_next", touch::MENU => "menu", touch::BACK => "back",
-            touch::INVENTORY => "inventory", touch::CHAT => "chat", touch::EMOTE => "emote",
-            touch::UTILITIES => "utilities", touch::DEBUG_OVERLAY => "debug_overlay",
-            touch::PLAYER_LIST => "player_list",
+            touch::JUMP => "jump".to_owned(), touch::SNEAK => "sneak".to_owned(), touch::SPRINT => "sprint".to_owned(),
+            touch::ATTACK => "attack".to_owned(), touch::USE => "use".to_owned(), touch::PERSPECTIVE => "perspective".to_owned(),
+            touch::HOTBAR_1 => "hotbar_1".to_owned(), touch::HOTBAR_2 => "hotbar_2".to_owned(),
+            touch::HOTBAR_3 => "hotbar_3".to_owned(), touch::HOTBAR_4 => "hotbar_4".to_owned(),
+            touch::HOTBAR_5 => "hotbar_5".to_owned(), touch::HOTBAR_6 => "hotbar_6".to_owned(),
+            touch::HOTBAR_7 => "hotbar_7".to_owned(), touch::HOTBAR_8 => "hotbar_8".to_owned(),
+            touch::HOTBAR_9 => "hotbar_9".to_owned(), touch::HOTBAR_PREVIOUS => "hotbar_previous".to_owned(),
+            touch::HOTBAR_NEXT => "hotbar_next".to_owned(), touch::MENU => "menu".to_owned(), touch::BACK => "back".to_owned(),
+            touch::INVENTORY => "inventory".to_owned(), touch::CHAT => "chat".to_owned(), touch::EMOTE => "emote".to_owned(),
+            touch::UTILITIES => "utilities".to_owned(), touch::DEBUG_OVERLAY => "debug_overlay".to_owned(),
+            touch::PLAYER_LIST => "player_list".to_owned(),
             custom if touch::custom_button_slot(custom).is_some() =>
                 format!("custom_{}", touch::custom_button_slot(hit_id)?),
             custom if touch::mod_button_slot(custom).is_some() =>
                 format!("mod_{}", touch::mod_button_slot(hit_id)?),
             _ => return None,
         };
-        let name = match name { name if name.starts_with("custom_") || name.starts_with("mod_") => name, name => name.to_owned() };
         let saved_direction = match direction {
             semantic_input::TouchSwipeDirection::Up => SavedDirection::Up,
             semantic_input::TouchSwipeDirection::Down => SavedDirection::Down,
