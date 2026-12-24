@@ -58,6 +58,10 @@ impl HudEditor {
     pub fn draft(&self) -> &Hud {
         &self.draft
     }
+    /// Selected card identity, used by host editors to attach control-specific actions.
+    pub fn selected_card_id(&self) -> Option<&str> {
+        self.selected.and_then(|index| self.draft.cards.get(index)).map(|card| card.id.as_str())
+    }
     /// Actual GUI-pixel bounds used by preview painting, hit testing and alignment guides.
     pub fn rectangles(&self) -> impl Iterator<Item = (&str, [f64; 4])> {
         self.draft.cards.iter().map(|card| {
