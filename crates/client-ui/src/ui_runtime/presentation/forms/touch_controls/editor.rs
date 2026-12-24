@@ -330,10 +330,11 @@ impl UiPresentationRuntime {
                 }
                 layout.rename_custom_button(slot, label);
             }
+            let custom_count = layout.custom_buttons().len();
             layout.retain(|name| {
                 (ui::mod_touch::is_placement_name(name)
                     || name.strip_prefix("custom_").and_then(|slot| slot.parse::<usize>().ok())
-                        .is_some_and(|slot| slot < self.screens.touch.saved.custom_buttons().len()))
+                        .is_some_and(|slot| slot < custom_count))
                     && !result
                         .placements
                         .iter()
