@@ -192,14 +192,16 @@ impl SemanticInputRuntime {
 
     fn stamp_activity(&mut self, frame: &mut DeviceFrame) {
         if let Some(current) = frame.keyboard_mouse.as_mut() {
-            let previous = self.previous.keyboard_mouse.as_ref();
-            current.activity_sequence = if current.mouse_motion.iter().all(|delta| *delta == 0.0)
-                && previous.is_some_and(|previous| keyboard_physical_eq(previous, current))
-            {
-                previous.map_or(0, |previous| previous.activity_sequence)
-            } else {
-                self.next_activity()
-            };
+            if current.activity_sequence != u64::MAX {
+                let previous = self.previous.keyboard_mouse.as_ref();
+                current.activity_sequence = if current.mouse_motion.iter().all(|delta| *delta == 0.0)
+                    && previous.is_some_and(|previous| keyboard_physical_eq(previous, current))
+                {
+                    previous.map_or(0, |previous| previous.activity_sequence)
+                } else {
+                    self.next_activity()
+                };
+            }
         }
         frame
             .controllers
@@ -249,6 +251,20 @@ impl SemanticInputRuntime {
                 } else {
                     self.next_activity()
                 };
+        }
+        // Virtual keyboard/mouse state follows touch activity rather than stealing input-mode
+        // authority from the finger that owns the mapped button.
+        if let Some(current) = frame
+            .keyboard_mouse
+            .as_mut()
+            .filter(|sample| sample.activity_sequence == u64::MAX)
+        {
+            current.activity_sequence = frame
+                .touches
+                .iter()
+                .map(|touch| touch.activity_sequence)
+                .max()
+                .unwrap_or(0);
         }
     }
 }
