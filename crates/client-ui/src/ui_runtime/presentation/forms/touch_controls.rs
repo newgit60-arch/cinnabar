@@ -163,6 +163,10 @@ impl UiPresentationRuntime {
                 "ui_cancel" => touch::UI_CANCEL,
                 "ui_tab_next" => touch::UI_TAB_NEXT,
                 "ui_tab_previous" => touch::UI_TAB_PREVIOUS,
+                custom if custom.starts_with("custom_") => {
+                    let slot = custom.strip_prefix("custom_")?.parse::<usize>().ok()?;
+                    touch::custom_button(slot)?
+                }
                 _ => return None,
             };
             Some((hit_id, binding.keys.clone(), binding.mouse_buttons.clone(), binding.toggle))
@@ -289,7 +293,8 @@ impl UiPresentationRuntime {
             Some(catalog) => Arc::clone(catalog),
             None => {
                 let catalog = Arc::new(
-                    layout_catalog(&state.mod_buttons).expect("built-in touch layout parses"),
+                    layout_catalog(&state.mod_buttons, state.saved.custom_buttons())
+                        .expect("built-in touch layout parses"),
                 );
                 state.catalog = Some(Arc::clone(&catalog));
                 catalog
@@ -335,6 +340,12 @@ impl UiPresentationRuntime {
                 .iter()
                 .any(|contact| contact.hit_id == Some(id));
             data.set_global(format!("#touch_{name}_pressed"), Scalar::Bool(held));
+        }
+        for (slot, button) in state.saved.custom_buttons().iter().enumerate() {
+            data.set_global(format!("#touch_custom_{slot}_label"), Scalar::Text(button.label.clone()));
+            let id = touch::custom_button(slot);
+            let held = id.is_some() && state.contacts.iter().any(|c| c.hit_id == id);
+            data.set_global(format!("#touch_custom_{slot}_pressed"), Scalar::Bool(held));
         }
         for (slot, button) in state.mod_buttons.iter().enumerate() {
             data.set_global(
@@ -505,15 +516,38 @@ fn dpad_region(
 /// The authored layout plus presented mod buttons, all placeable, and the editor captions.
 fn layout_catalog(
     mod_buttons: &[ui::mod_touch::TouchButton],
+    custom_buttons: &[launcher::menu::settings_options::touch_layout::CustomTouchButton],
 ) -> Result<Catalog, json_ui::LoadError> {
     let mut layout: serde_json::Value =
         serde_json::from_slice(LAYOUT).expect("built-in touch layout parses");
-    mod_buttons::append_nodes(
-        layout["screen"]["controls"]
-            .as_array_mut()
-            .expect("touch controls array"),
-        mod_buttons,
-    );
+    let controls = layout["screen"]["controls"]
+        .as_array_mut()
+        .expect("touch controls array");
+    mod_buttons::append_nodes(controls, mod_buttons);
+    for (slot, button) in custom_buttons.iter().enumerate() {
+        let id = touch::custom_button(slot).expect("custom button slot is bounded");
+        let name = format!("custom_{slot}");
+        controls.push(serde_json::json!({
+            format!("{name}@cinnabar_touch.button"): {
+                "$control": format!("cinnabar.touch.{name}"),
+                "$texture": "textures/ui/controls/transparent",
+                "$held_texture": "textures/ui/controls/transparent",
+                "$held_binding": format!("#touch_{name}_pressed"),
+                "size": ["100%y", "13.75%"],
+                "anchor_from": "center", "anchor_to": "center",
+                "offset": [format!("{}%", 20 + (slot % 4) * 12), format!("{}%", -30 + (slot / 4) * 14)],
+                "controls": [{
+                    "label": {
+                        "type": "label", "text": button.label, "localize": false,
+                        "font_scale_factor": 0.75, "text_alignment": "center",
+                        "anchor_from": "center", "anchor_to": "center",
+                        "size": ["100%", "100%"], "layer": 2
+                    }
+                }]
+            }
+        }));
+        let _ = id;
+    }
     editor::enable_placement(&mut layout);
     let controls = layout["screen"]["controls"]
         .as_array_mut()
@@ -584,6 +618,7 @@ fn region_bounds(
 /// Only permanent controls and mod buttons participate in saved placement and the editor.
 fn placeable_control(id: u16) -> bool {
     (id != touch::LOOK_SURFACE && CONTROLS.iter().any(|&(_, control)| control == id))
+        || touch::custom_button_slot(id).is_some()
         || touch::mod_button_slot(id).is_some()
 }
 
@@ -593,6 +628,7 @@ fn control_id(pressed: Option<&str>) -> Option<u16> {
         .iter()
         .chain(UTILITY_ACTIONS)
         .find_map(|&(control, id)| (control == name).then_some(id))
+        .or_else(|| name.strip_prefix("custom_").and_then(|slot| slot.parse().ok()).and_then(touch::custom_button))
         .or_else(|| mod_buttons::slot(name).and_then(touch::mod_button))
 }
 
