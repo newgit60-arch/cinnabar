@@ -48,6 +48,8 @@ pub struct TouchBinding {
 pub struct TouchLayer {
     pub name: String,
     pub visible_controls: Vec<String>,
+    /// Control name whose tap activates this layer's switch target.
+    pub switch_control: Option<String>,
     /// Optional layer activated when this layer's switch control is tapped.
     pub switch_to: Option<usize>,
 }
@@ -273,6 +275,7 @@ impl TouchLayout {
             if layer.name.is_empty() || layer.name.chars().count() > 24
                 || layer.visible_controls.len() > 64
                 || layer.visible_controls.iter().any(|name| name.is_empty() || name.len() > 64)
+                || layer.switch_control.as_ref().is_some_and(|name| name.is_empty() || name.len() > 64)
                 || layer.switch_to.is_some_and(|target| target >= layer_count)
             { return false; }
         }
@@ -423,7 +426,7 @@ impl TouchLayout {
         });
         self.custom_buttons.truncate(22);
         self.layers.truncate(16);
-        if self.layers.iter().enumerate().any(|(i, layer)| layer.name.is_empty() || layer.name.chars().count() > 24 || layer.switch_to.is_some_and(|target| target >= self.layers.len()) || self.layers[..i].iter().any(|other| other.name == layer.name)) {
+        if self.layers.iter().enumerate().any(|(i, layer)| layer.name.is_empty() || layer.name.chars().count() > 24 || layer.switch_control.as_ref().is_some_and(|name| name.is_empty() || name.len() > 64) || layer.switch_to.is_some_and(|target| target >= self.layers.len()) || self.layers[..i].iter().any(|other| other.name == layer.name)) {
             self.layers.clear();
         }
         self.active_layer = self.active_layer.min(self.layers.len().saturating_sub(1));
