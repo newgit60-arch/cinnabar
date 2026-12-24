@@ -408,6 +408,7 @@ mod tests {
             TouchBinding {
                 keys: vec![0x04, 0x04],
                 mouse_buttons: vec![1, 3, 3],
+                toggle: false,
             },
         );
         layout.set_binding(
@@ -415,6 +416,7 @@ mod tests {
             TouchBinding {
                 keys: vec![0x03],
                 mouse_buttons: Vec::new(),
+                toggle: false,
             },
         );
         assert_eq!(
