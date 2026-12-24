@@ -390,32 +390,7 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
     // sequence lets the router keep Touch as the active mode while still evaluating these
     // virtual desktop controls alongside the touch joystick and look contacts.
     if mode == Some(semantic_input::InputMode::Touch) {
-        let mut keys = Vec::new();
-        let mut mouse_buttons = Vec::new();
-        for contact in &touches {
-            let Some(hit_id) = contact.hit_id else { continue };
-            if let Some(code) = touch_virtual_key(hit_id) {
-                keys.push(code);
-            }
-            if let Some(button) = touch_virtual_mouse_button(hit_id) {
-                mouse_buttons.push(button);
-            }
-        }
-        keys.sort_unstable();
-        keys.dedup();
-        mouse_buttons.sort_unstable();
-        mouse_buttons.dedup();
-        if !keys.is_empty() || !mouse_buttons.is_empty() {
-            keyboard_mouse = Some(KeyboardMouseFrame {
-                activity_sequence: u64::MAX,
-                keys,
-                mouse_buttons,
-                key_edges: ButtonEdges::default(),
-                mouse_edges: ButtonEdges::default(),
-                mouse_motion: [0.0; 2],
-                modifiers: ModifierChord::default(),
-            });
-        }
+        keyboard_mouse = virtual_touch_keyboard_mouse(&touches);
     }
     let touch_presses = routed_touch_presses(touch_targets.pressed_controls(), &holding, &touches);
     TranslatedDeviceFrame {
@@ -433,6 +408,37 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
 
 use client_shell::physical_input::{TRANSLATED_GAMEPAD_BUTTONS, keyboard_usage, mouse_button_code};
 
+
+
+/// Aggregates all active finger owners into one vanilla keyboard/mouse state. Recomputing from
+/// the full contact set means lifting one of two fingers holding the same control cannot release
+/// the key while the other finger still owns it.
+fn virtual_touch_keyboard_mouse(touches: &[TouchContact]) -> Option<KeyboardMouseFrame> {
+    let mut keys = Vec::new();
+    let mut mouse_buttons = Vec::new();
+    for contact in touches {
+        let Some(hit_id) = contact.hit_id else { continue };
+        if let Some(code) = touch_virtual_key(hit_id) {
+            keys.push(code);
+        }
+        if let Some(button) = touch_virtual_mouse_button(hit_id) {
+            mouse_buttons.push(button);
+        }
+    }
+    keys.sort_unstable();
+    keys.dedup();
+    mouse_buttons.sort_unstable();
+    mouse_buttons.dedup();
+    (!keys.is_empty() || !mouse_buttons.is_empty()).then(|| KeyboardMouseFrame {
+        activity_sequence: u64::MAX,
+        keys,
+        mouse_buttons,
+        key_edges: ButtonEdges::default(),
+        mouse_edges: ButtonEdges::default(),
+        mouse_motion: [0.0; 2],
+        modifiers: ModifierChord::default(),
+    })
+}
 
 /// Default Zalith-style touch button mappings, expressed as USB HID usages so the
 /// player's normal Minecraft key bindings remain authoritative.
