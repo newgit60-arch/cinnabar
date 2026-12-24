@@ -181,6 +181,7 @@ impl UiPresentationRuntime {
                     .reflow_factory(&cards)
                     .expect("measured touch controls retain their identities");
             } else {
+                self.screens.touch.editor_original = Some(self.screens.touch.saved.clone());
                 self.screens.touch.editor = Some(
                     mod_ui::HudEditor::new(&Hud {
                         cards,
@@ -190,6 +191,7 @@ impl UiPresentationRuntime {
                     })
                     .expect("measured touch controls form a valid layout"),
                 );
+                self.refresh_touch_editor_layer_visibility();
             }
             self.screens.touch.editor_viewport = Some((content, px, self.safe_area));
         }
@@ -416,6 +418,13 @@ impl UiPresentationRuntime {
     pub fn close_touch_editor(&mut self) -> bool {
         let state = &mut self.screens.touch;
         let mut changed = state.editor.take().is_some() | state.editor_viewport.take().is_some();
+        if let Some(original) = state.editor_original.take() {
+            state.saved = original;
+            state.catalog = None;
+            state.base = None;
+            state.base_viewport = None;
+            changed = true;
+        }
         if let Some(buttons) = state.deferred_mod_buttons.take() {
             state.install_mod_buttons(buttons.iter().map(|(owner, button)| (*owner, button)));
             changed = true;
@@ -431,6 +440,9 @@ impl UiPresentationRuntime {
             }).collect();
         let result = self.screens.touch.editor.as_mut()?.take_result()?;
         let hidden_cards = result.hidden_cards.clone();
+        if result.saved {
+            self.screens.touch.editor_original = None;
+        }
         let layout = result.saved.then(|| {
             // The editor owns custom-button creation/deletion; reconcile definitions before
             // applying the same transaction's geometry so ids, mappings and placements agree.
