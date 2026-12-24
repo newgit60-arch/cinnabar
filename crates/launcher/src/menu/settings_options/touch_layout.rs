@@ -19,10 +19,8 @@ pub struct TouchLayout {
     bindings: BTreeMap<String, TouchBinding>,
     custom_buttons: Vec<CustomTouchButton>,
     /// Named visibility/switching profiles. The first layer is always the default layer.
-    #[serde(default)]
     layers: Vec<TouchLayer>,
     /// Index of the layer selected when the layout is loaded.
-    #[serde(default)]
     active_layer: usize,
     swipe_bindings: BTreeMap<String, Vec<TouchSwipeBinding>>,
 }
@@ -55,9 +53,9 @@ pub struct TouchLayer {
 }
 
 /// Directional gesture associated with a control. The mapped inputs are emitted as a tap.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum TouchSwipeDirection { Up, Down, Left, Right }
+pub enum TouchSwipeDirection { #[default] Up, Down, Left, Right }
 
 /// A swipe emits ordinary HID keyboard/mouse inputs through the virtual touch path.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -267,6 +265,7 @@ impl TouchLayout {
     /// Replaces layers after validating names, visibility ids and switch destinations.
     pub fn set_layers(&mut self, mut layers: Vec<TouchLayer>) -> bool {
         if layers.len() > 16 { return false; }
+        let layer_count = layers.len();
         for layer in &mut layers {
             layer.name = layer.name.trim().to_owned();
             layer.visible_controls.sort();
@@ -274,7 +273,7 @@ impl TouchLayout {
             if layer.name.is_empty() || layer.name.chars().count() > 24
                 || layer.visible_controls.len() > 64
                 || layer.visible_controls.iter().any(|name| name.is_empty() || name.len() > 64)
-                || layer.switch_to.is_some_and(|target| target >= layers.len())
+                || layer.switch_to.is_some_and(|target| target >= layer_count)
             { return false; }
         }
         if layers.iter().enumerate().any(|(i, layer)| layers[..i].iter().any(|other| other.name == layer.name)) { return false; }
