@@ -392,7 +392,7 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
     // sequence lets the router keep Touch as the active mode while still evaluating these
     // virtual desktop controls alongside the touch joystick and look contacts.
     if mode == Some(semantic_input::InputMode::Touch) {
-        keyboard_mouse = virtual_touch_keyboard_mouse(&touches, &touch_targets);
+        keyboard_mouse = virtual_touch_keyboard_mouse(&touches, &mut touch_targets);
         route_virtual_touch_look(&mut touches, &touch_targets);
     }
     let touch_presses = routed_touch_presses(touch_targets.pressed_controls(), &holding, &touches);
@@ -432,7 +432,7 @@ fn route_virtual_touch_look(touches: &mut [TouchContact], targets: &SemanticTouc
 /// the key while the other finger still owns it.
 fn virtual_touch_keyboard_mouse(
     touches: &[TouchContact],
-    targets: &SemanticTouchTargets,
+    targets: &mut SemanticTouchTargets,
 ) -> Option<KeyboardMouseFrame> {
     let mut keys = Vec::new();
     let mut mouse_buttons = Vec::new();
