@@ -275,11 +275,14 @@ impl TouchLayout {
         control_names(&document, &mut names);
         let mut mods = 0;
         self.placements.retain(|name, placement| {
+            let custom = name.strip_prefix("custom_")
+                .and_then(|slot| slot.parse::<usize>().ok())
+                .is_some_and(|slot| slot < self.custom_buttons.len());
             let known = if ui::mod_touch::is_placement_name(name) {
                 mods += 1;
                 mods <= MAX_MOD_PLACEMENTS
             } else {
-                name != "look" && names.contains(name.as_str())
+                name != "look" && (names.contains(name.as_str()) || custom)
             };
             placement.scale = placement
                 .scale
