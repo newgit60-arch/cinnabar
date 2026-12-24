@@ -453,6 +453,10 @@ impl UiPresentationRuntime {
             set_dpad_bindings(&mut data, &state.contacts);
         }
         data.set_global("#touch_editor_open", Scalar::Bool(state.editor.is_some()));
+        data.set_global("#touch_mapping_capture_active", Scalar::Bool(state.mapping_capture.is_some()));
+        data.set_global("#touch_mapping_capture_label", Scalar::Text(
+            state.mapping_capture.as_ref().map_or_else(String::new, |target| format!("Capturing input for {target}"))
+        ));
         data.set_global(
             "#touch_utilities_open",
             Scalar::Bool(state.utilities_open && state.editor.is_none()),
@@ -718,6 +722,16 @@ fn layout_catalog(
             "bindings":[{"binding_name":"#touch_editor_open","binding_name_override":"#visible"}]}}));
     }
     install_layer_visibility_bindings(&mut layout);
+    controls.push(serde_json::json!({"editor_capture_status": {
+        "type":"label", "text":"#touch_mapping_capture_label", "localize":false,
+        "font_scale_factor":0.65, "shadow":true, "text_alignment":"center",
+        "anchor_from":"top_middle", "anchor_to":"top_middle", "offset":[0,60],
+        "size":["100%",14], "color":[1,0.85,0.35], "visible":false,
+        "bindings":[
+            {"binding_name":"#touch_mapping_capture_active","binding_name_override":"#visible"},
+            {"binding_name":"#touch_mapping_capture_label"}
+        ]
+    }}));
     let bytes = serde_json::to_vec(&layout).expect("touch layout serializes");
     Catalog::from_files([
         ("ui/_global_variables.json", &b"{}"[..]),
