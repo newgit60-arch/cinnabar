@@ -252,7 +252,9 @@ impl UiPresentationRuntime {
     fn persist_touch_editor_layer_visibility(&mut self) {
         let Some(editor) = self.screens.touch.editor.as_ref() else { return };
         let hidden = editor.hidden_card_ids();
-        let custom_count = self.screens.touch.saved.custom_buttons().len();
+        let custom_count = editor.draft().cards.iter()
+            .filter_map(|card| card.id.strip_prefix("custom_").and_then(|slot| slot.parse::<usize>().ok()))
+            .max().map_or(0, |slot| slot + 1);
         let mut controls: Vec<(String, String)> = CONTROLS.iter().chain(UTILITY_ACTIONS)
             .map(|(name, _)| ((*name).to_owned(), (*name).to_owned())).collect();
         controls.extend((0..custom_count).map(|slot| {
