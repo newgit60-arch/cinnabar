@@ -33,8 +33,6 @@ struct TouchFrame {
     lifted: Vec<TouchContact>,
     /// Controls a finger newly captured, even if it lifted again in the same frame.
     pressed: Vec<u16>,
-    /// Press ownership, retained separately from the deduplicated hit-id list for virtual input.
-    pressed_contacts: Vec<(u64, u16)>,
     /// Mod buttons whose finger lifted inside them, in completion order.
     mod_taps: Vec<u16>,
     /// Fingers cancelled this frame, whose ids may already carry a new press.
@@ -97,7 +95,6 @@ fn apply_touch_events(
                     && !completes_on_release(region.hit_id)
                 {
                     frame.pressed.push(region.hit_id);
-                    frame.pressed_contacts.push((id, region.hit_id));
                 }
             }
             TouchPhase::Moved => {
@@ -260,7 +257,6 @@ pub(crate) fn drive_gameplay_touch_targets(
     let TouchFrame {
         mut lifted,
         pressed,
-        pressed_contacts: _,
         mod_taps,
         cancelled,
     } = match apply_touch_events(&mut state, events, |position| {
@@ -498,7 +494,3 @@ mod tests {
         )
         .unwrap();
         let lifted = apply_touch_events(
-            &mut state,
-            [
-                (3, TouchPhase::Ended, jump),
-                (3, TouchPhase::Started, jump),
