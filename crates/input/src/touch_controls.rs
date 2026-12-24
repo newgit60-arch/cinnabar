@@ -211,7 +211,6 @@ impl TouchControlState {
         // Only ordinary action controls may become swipe sources. Joysticks, D-pads and
         // look surfaces retain their established drag semantics.
         if !matches!(region.hit_id, touch::JOYSTICK | touch::DPAD | touch::LOOK_SURFACE)
-            && !touch::is_look_source(region.hit_id)
         {
             let delta = [
                 contact.position[0] - contact.start_position[0],
