@@ -738,7 +738,7 @@ fn control_matches_mode(control: PhysicalControl, mode: InputMode) -> bool {
             PhysicalControl::KeyboardUsage(_)
                 | PhysicalControl::MouseButton(_)
                 | PhysicalControl::MouseAxis(_),
-            InputMode::KeyboardMouse
+            InputMode::KeyboardMouse | InputMode::Touch
         ) | (
             PhysicalControl::GamepadButton(_) | PhysicalControl::GamepadAxis { .. },
             InputMode::GamePad
