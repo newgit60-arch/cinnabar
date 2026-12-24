@@ -25,6 +25,9 @@ pub struct TouchLayout {
 pub struct TouchBinding {
     pub keys: Vec<u16>,
     pub mouse_buttons: Vec<u8>,
+    /// Keep the mapped inputs active after a tap; the next tap releases them.
+    #[serde(default)]
+    pub toggle: bool,
 }
 
 #[derive(Deserialize)]
@@ -376,6 +379,28 @@ mod tests {
     }
 
     #[test]
+    fn toggle_binding_round_trips_and_defaults_off_for_legacy_data() {
+        let mut layout = TouchLayout::default();
+        layout.set_binding(
+            "sprint",
+            TouchBinding {
+                keys: vec![0xe0],
+                mouse_buttons: Vec::new(),
+                toggle: true,
+            },
+        );
+        let mut options = SettingsOptions::default();
+        options.set_touch_layout(layout);
+        let restored = SettingsOptions::decode(&serde_json::to_vec(&options).unwrap()).unwrap();
+        assert_eq!(restored.touch_layout().binding("sprint").unwrap().toggle, true);
+
+        let legacy = SettingsOptions::decode(
+            br#"{"touch_layout":{"bindings":{"sprint":{"keys":[224],"mouse_buttons":[]}}}}"#,
+        ).unwrap();
+        assert!(!legacy.touch_layout().binding("sprint").unwrap().toggle);
+    }
+
+    #[test]
     fn virtual_button_bindings_round_trip_and_validate_hid_codes() {
         let mut layout = TouchLayout::default();
         layout.set_binding(
@@ -397,6 +422,7 @@ mod tests {
             Some(&TouchBinding {
                 keys: vec![0x04],
                 mouse_buttons: vec![1, 3],
+                toggle: false,
             })
         );
         assert_eq!(layout.binding("use"), None);
@@ -409,6 +435,7 @@ mod tests {
             Some(&TouchBinding {
                 keys: vec![0x04],
                 mouse_buttons: vec![1, 3],
+                toggle: false,
             })
         );
 
