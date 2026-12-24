@@ -512,6 +512,16 @@ mod tests {
     }
 
     #[test]
+    fn removing_a_virtual_mapping_clears_its_latched_state() {
+        let mut targets = super::SemanticTouchTargets::default();
+        targets.set_virtual_bindings([(semantic_input::touch::SPRINT, vec![0xe0], vec![], true)]);
+        targets.press(semantic_input::touch::SPRINT);
+        targets.set_virtual_bindings([]);
+        targets.set_virtual_bindings([(semantic_input::touch::SPRINT, vec![0xe0], vec![], true)]);
+        assert_eq!(targets.toggled_controls().count(), 0);
+    }
+
+    #[test]
     fn review_equal_nonzero_mouse_deltas_are_new_activity_each_frame() {
         let mut runtime = SemanticInputRuntime::default();
         let mut first = DeviceFrame {
