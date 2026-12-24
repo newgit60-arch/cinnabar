@@ -184,7 +184,15 @@ pub(super) fn catalog(
             vec![named("text", visibility_label)],
         );
         visibility["layer"] = json!(30);
-        controls.push(named(&format!("visibility_{index}"), visibility));
+        let mut visibility_group = json!({
+            "type":"panel", "size":size, "anchor_from":"top_left", "anchor_to":"top_left",
+            "layer":30, "controls":[named("button", visibility)]
+        });
+        visibility_group["bindings"] = json!([{
+            "binding_name":format!("#card_{index}_offset"),
+            "binding_name_override":"#offset"
+        }]);
+        controls.push(named(&format!("visibility_{index}"), visibility_group));
         if hud.resizable {
             for corner in 0..4 {
                 let offset: [f64; 2] = std::array::from_fn(|axis| {
