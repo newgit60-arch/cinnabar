@@ -62,6 +62,8 @@ pub(in super::super) struct TouchControls {
     editor: Option<mod_ui::HudEditor>,
     /// Control currently receiving raw keyboard and mouse capture.
     mapping_capture: Option<String>,
+    /// Original saved layout for the editor's Save/Cancel transaction.
+    editor_original: Option<launcher::menu::settings_options::touch_layout::TouchLayout>,
     /// Geometry last installed in the editor, independent of ordinary HUD paints.
     editor_viewport: Option<([f32; 2], f32, ui::SafeArea)>,
     pub(super) saved: launcher::menu::settings_options::touch_layout::TouchLayout,
