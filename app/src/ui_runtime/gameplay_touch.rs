@@ -331,6 +331,13 @@ pub(crate) fn drive_gameplay_touch_targets(
     } else {
         for hit_id in mod_taps {
             presentation.activate_touch_layer_for_control(hit_id);
+            targets.pulse(TouchContact {
+                contact_id: u64::from(hit_id),
+                activity_sequence: 0,
+                position: [0.0; 2],
+                delta: [0.0; 2],
+                hit_id: Some(hit_id),
+            });
             presentation.complete_mod_touch_tap(hit_id);
         }
     }
