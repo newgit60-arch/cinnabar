@@ -280,12 +280,13 @@ impl TouchLayout {
     /// Removes the selected layer; a sole remaining layer is retained.
     pub fn remove_active_layer(&mut self) -> bool {
         if self.layers.len() <= 1 || self.active_layer >= self.layers.len() { return false; }
-        self.layers.remove(self.active_layer);
-        self.active_layer = self.active_layer.min(self.layers.len() - 1);
+        let removed = self.active_layer;
+        self.layers.remove(removed);
+        self.active_layer = removed.min(self.layers.len() - 1);
         for layer in &mut self.layers {
             if let Some(target) = layer.switch_to {
-                layer.switch_to = if target == self.active_layer { None }
-                    else if target > self.active_layer { Some(target - 1) } else { Some(target) };
+                layer.switch_to = if target == removed { None }
+                    else if target > removed { Some(target - 1) } else { Some(target) };
             }
         }
         true
