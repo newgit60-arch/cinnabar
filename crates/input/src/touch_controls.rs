@@ -69,11 +69,26 @@ pub struct TouchControlRegion {
     pub bounds: TouchBounds,
 }
 
+/// A completed directional swipe, classified from the finger's original control.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TouchSwipe {
+    pub hit_id: u16,
+    pub direction: TouchSwipeDirection,
+}
+
+/// Direction of a completed swipe in screen coordinates.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TouchSwipeDirection { Up, Down, Left, Right }
+
+/// Minimum normalized viewport displacement required to classify a swipe.
+pub const SWIPE_DEADZONE: f32 = 0.045;
+
 #[derive(Clone, Debug)]
 struct CapturedContact {
     contact_id: u64,
     activity_sequence: u64,
     position: [f32; 2],
+    start_position: [f32; 2],
     drag_origin: [f32; 2],
     drag_look_active: bool,
     pulse_on_lift: bool,
@@ -87,6 +102,7 @@ struct CapturedContact {
 #[derive(Clone, Debug, Default)]
 pub struct TouchControlState {
     contacts: Vec<CapturedContact>,
+    completed_swipes: Vec<TouchSwipe>,
 }
 
 impl TouchControlState {
@@ -124,6 +140,7 @@ impl TouchControlState {
             contact_id,
             activity_sequence,
             position,
+            start_position: position,
             drag_origin: position,
             drag_look_active: false,
             pulse_on_lift: true,
@@ -171,6 +188,12 @@ impl TouchControlState {
     /// Drops every finger and pending look motion, as on focus or input-context loss.
     pub fn clear(&mut self) {
         self.contacts.clear();
+        self.completed_swipes.clear();
+    }
+
+    /// Completed swipe gestures since the previous read, preserving multi-touch order.
+    pub fn take_swipes(&mut self) -> Vec<TouchSwipe> {
+        std::mem::take(&mut self.completed_swipes)
     }
 
     /// Frees a finger's id and returns its final sample. Action buttons only pulse for
@@ -181,8 +204,31 @@ impl TouchControlState {
             .iter()
             .position(|contact| contact.contact_id == contact_id)?;
         let mut contact = self.contacts.remove(index);
-        if contact.region?.hit_id == touch::LOOK_SURFACE {
+        let region = contact.region?;
+        if region.hit_id == touch::LOOK_SURFACE {
             self.reset_button_look();
+        }
+        // Only ordinary action controls may become swipe sources. Joysticks, D-pads and
+        // look surfaces retain their established drag semantics.
+        if !matches!(region.hit_id, touch::JOYSTICK | touch::DPAD | touch::LOOK_SURFACE)
+            && !touch::is_look_source(region.hit_id)
+        {
+            let delta = [
+                contact.position[0] - contact.start_position[0],
+                contact.position[1] - contact.start_position[1],
+            ];
+            let distance = delta[0].hypot(delta[1]);
+            if distance >= SWIPE_DEADZONE {
+                let direction = if delta[0].abs() > delta[1].abs() {
+                    if delta[0] < 0.0 { TouchSwipeDirection::Left } else { TouchSwipeDirection::Right }
+                } else if delta[1] < 0.0 {
+                    TouchSwipeDirection::Up
+                } else {
+                    TouchSwipeDirection::Down
+                };
+                self.completed_swipes.push(TouchSwipe { hit_id: region.hit_id, direction });
+                contact.pulse_on_lift = false;
+            }
         }
         if !contact.pulse_on_lift {
             return None;
