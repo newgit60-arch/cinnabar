@@ -313,7 +313,9 @@ impl UiPresentationRuntime {
             // Placements of mod buttons not presented now survive the replacement.
             let mut layout = self.screens.touch.saved.clone();
             layout.retain(|name| {
-                ui::mod_touch::is_placement_name(name)
+                (ui::mod_touch::is_placement_name(name)
+                    || name.strip_prefix("custom_").and_then(|slot| slot.parse::<usize>().ok())
+                        .is_some_and(|slot| slot < self.screens.touch.saved.custom_buttons().len()))
                     && !result
                         .placements
                         .iter()
