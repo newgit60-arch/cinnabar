@@ -428,7 +428,8 @@ fn route_virtual_touch_look(touches: &mut [TouchContact], targets: &SemanticTouc
 /// Aggregates all active finger owners into one vanilla keyboard/mouse state. Recomputing from
 /// the full contact set means lifting one of two fingers holding the same control cannot release
 /// the key while the other finger still owns it.
-fn virtual_touch_keyboard_mouse(\n    touches: &[TouchContact],\n    targets: &SemanticTouchTargets,\n) -> Option<KeyboardMouseFrame> {
+fn virtual_touch_keyboard_mouse(
+    touches: &[TouchContact],\n    targets: &SemanticTouchTargets,\n) -> Option<KeyboardMouseFrame> {
     let mut keys = Vec::new();
     let mut mouse_buttons = Vec::new();
     for contact in touches {
