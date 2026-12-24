@@ -693,6 +693,20 @@ mod tests {
     }
 
     #[test]
+    fn layers_can_be_added_removed_and_configured_for_visibility_and_switching() {
+        let mut layout = TouchLayout::default();
+        assert_eq!(layout.add_layer("Combat"), Some(0));
+        assert_eq!(layout.add_layer("Build"), Some(1));
+        assert!(layout.set_active_layer_visibility(vec!["attack".into()]));
+        assert!(layout.set_active_layer_switch(Some("custom_0".into()), Some(0)));
+        assert!(layout.remove_active_layer());
+        assert_eq!(layout.active_layer(), 0);
+        assert_eq!(layout.layers().len(), 1);
+        assert!(!layout.remove_active_layer());
+        assert_eq!(layout.layers()[0].switch_to, None);
+    }
+
+    #[test]
     fn invalid_swipe_codes_and_layer_targets_are_rejected() {
         let mut layout = TouchLayout::default();
         assert!(!layout.capture_key("jump", 0x03));
