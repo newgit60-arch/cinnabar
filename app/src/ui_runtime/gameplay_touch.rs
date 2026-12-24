@@ -330,6 +330,7 @@ pub(crate) fn drive_gameplay_touch_targets(
         cancel_mod_button_contacts(&mut state);
     } else {
         for hit_id in mod_taps {
+            presentation.activate_touch_layer_for_control(hit_id);
             presentation.complete_mod_touch_tap(hit_id);
         }
     }
