@@ -479,6 +479,28 @@ mod tests {
     use semantic_input::{Action, ControllerFrame, DeviceFrame, InputMode, ReleaseReason};
 
     #[test]
+    fn virtual_touch_toggle_latches_on_and_off_per_control() {
+        let mut targets = super::SemanticTouchTargets::default();
+        targets.set_virtual_bindings([(semantic_input::touch::SPRINT, vec![0xe0], vec![], true)]);
+
+        targets.press(semantic_input::touch::SPRINT);
+        assert_eq!(
+            targets.toggled_controls().collect::<Vec<_>>(),
+            [semantic_input::touch::SPRINT]
+        );
+
+        targets.release_all();
+        assert_eq!(
+            targets.toggled_controls().collect::<Vec<_>>(),
+            [semantic_input::touch::SPRINT],
+            "releasing frame contacts must not clear the user's toggle"
+        );
+
+        targets.press(semantic_input::touch::SPRINT);
+        assert_eq!(targets.toggled_controls().count(), 0);
+    }
+
+    #[test]
     fn review_equal_nonzero_mouse_deltas_are_new_activity_each_frame() {
         let mut runtime = SemanticInputRuntime::default();
         let mut first = DeviceFrame {
