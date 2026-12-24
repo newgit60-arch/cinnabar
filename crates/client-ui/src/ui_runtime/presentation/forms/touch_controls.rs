@@ -120,6 +120,8 @@ impl UiPresentationRuntime {
     pub fn set_touch_layout(&mut self, layout: launcher::menu::settings_options::touch_layout::TouchLayout) {
         if self.screens.touch.saved != layout {
             self.screens.touch.saved = layout;
+            self.screens.touch.catalog = None;
+            self.screens.touch.base = None;
             self.screens.touch.base_viewport = None;
             self.screens.touch.editor_viewport = None;
         }
@@ -525,13 +527,13 @@ fn layout_catalog(
         .expect("touch controls array");
     mod_buttons::append_nodes(controls, mod_buttons);
     for (slot, button) in custom_buttons.iter().enumerate() {
-        let id = touch::custom_button(slot).expect("custom button slot is bounded");
+        let _id = touch::custom_button(slot).expect("custom button slot is bounded");
         let name = format!("custom_{slot}");
         controls.push(serde_json::json!({
             format!("{name}@cinnabar_touch.button"): {
                 "$control": format!("cinnabar.touch.{name}"),
-                "$texture": "textures/ui/controls/transparent",
-                "$held_texture": "textures/ui/controls/transparent",
+                "$texture": "textures/ui/attack",
+                "$held_texture": "textures/ui/attack_pressed",
                 "$held_binding": format!("#touch_{name}_pressed"),
                 "size": ["100%y", "13.75%"],
                 "anchor_from": "center", "anchor_to": "center",
@@ -546,7 +548,6 @@ fn layout_catalog(
                 }]
             }
         }));
-        let _ = id;
     }
     editor::enable_placement(&mut layout);
     let controls = layout["screen"]["controls"]
