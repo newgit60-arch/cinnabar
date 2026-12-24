@@ -390,7 +390,7 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
     // sequence lets the router keep Touch as the active mode while still evaluating these
     // virtual desktop controls alongside the touch joystick and look contacts.
     if mode == Some(semantic_input::InputMode::Touch) {
-        keyboard_mouse = virtual_touch_keyboard_mouse(&touches);
+        keyboard_mouse = virtual_touch_keyboard_mouse(&touches, &touch_targets);
     }
     let touch_presses = routed_touch_presses(touch_targets.pressed_controls(), &holding, &touches);
     TranslatedDeviceFrame {
@@ -413,16 +413,21 @@ use client_shell::physical_input::{TRANSLATED_GAMEPAD_BUTTONS, keyboard_usage, m
 /// Aggregates all active finger owners into one vanilla keyboard/mouse state. Recomputing from
 /// the full contact set means lifting one of two fingers holding the same control cannot release
 /// the key while the other finger still owns it.
-fn virtual_touch_keyboard_mouse(touches: &[TouchContact]) -> Option<KeyboardMouseFrame> {
+fn virtual_touch_keyboard_mouse(\n    touches: &[TouchContact],\n    targets: &SemanticTouchTargets,\n) -> Option<KeyboardMouseFrame> {
     let mut keys = Vec::new();
     let mut mouse_buttons = Vec::new();
     for contact in touches {
         let Some(hit_id) = contact.hit_id else { continue };
-        if let Some(code) = touch_virtual_key(hit_id) {
-            keys.push(code);
-        }
-        if let Some(button) = touch_virtual_mouse_button(hit_id) {
-            mouse_buttons.push(button);
+        if let Some(binding) = targets.virtual_binding(hit_id) {
+            keys.extend_from_slice(&binding.keys);
+            mouse_buttons.extend_from_slice(&binding.mouse_buttons);
+        } else {
+            if let Some(code) = touch_virtual_key(hit_id) {
+                keys.push(code);
+            }
+            if let Some(button) = touch_virtual_mouse_button(hit_id) {
+                mouse_buttons.push(button);
+            }
         }
     }
     keys.sort_unstable();
