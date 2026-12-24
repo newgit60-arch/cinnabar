@@ -277,6 +277,18 @@ impl UiPresentationRuntime {
                 self.screens.touch.saved.add_layer(name);
             }
             "hud.layer_delete" => { self.screens.touch.saved.remove_active_layer(); }
+            "hud.layer_switch" => {
+                if let Some(name) = self.screens.touch.editor.as_ref()
+                    .and_then(mod_ui::HudEditor::selected_card_id).map(str::to_owned)
+                {
+                    let count = self.screens.touch.saved.layers().len();
+                    if count > 1 {
+                        let active = self.screens.touch.saved.active_layer();
+                        let target = (active + 1) % count;
+                        self.screens.touch.saved.set_active_layer_switch(Some(name), Some(target));
+                    }
+                }
+            }
             _ => {}
         }
         if action == "hud.bind" || action.starts_with("hud.swipe_") {
