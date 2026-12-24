@@ -76,6 +76,22 @@ fn default_binding_reachability_is_explicit_for_every_device_family() {
 }
 
 #[test]
+fn toggled_touch_mapping_stays_active_after_finger_lifts_and_toggles_off_on_next_tap() {
+    let mut targets = SemanticTouchTargets::default();
+    targets.set_virtual_bindings([(semantic_input::touch::SPRINT, vec![0xe0], vec![], true)]);
+
+    targets.press(semantic_input::touch::SPRINT);
+    let held = virtual_touch_keyboard_mouse(&[], &targets).unwrap();
+    assert_eq!(held.keys, [0xe0]);
+
+    targets.press(semantic_input::touch::SPRINT);
+    assert!(
+        virtual_touch_keyboard_mouse(&[], &targets).is_none(),
+        "second tap must release the latched key"
+    );
+}
+
+#[test]
 fn additional_keys_use_their_usb_keyboard_usages() {
     for (key, expected) in [
         (KeyCode::CapsLock, 0x39),
