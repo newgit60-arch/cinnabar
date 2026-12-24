@@ -92,12 +92,13 @@ pub(crate) fn collect_raw_input(
     if let Some(presentation) = presentation.as_mut() {
         client_shell::ui_resources::update(presentation, |presentation| {
             capture_active = presentation.touch_mapping_capture_active();
+            let mut changed = false;
             if capture_active {
                 if let Some(keyboard) = translated.frame.keyboard_mouse.as_mut() {
                     let keys = keyboard.key_edges.pressed.clone();
                     let buttons = keyboard.mouse_edges.pressed.clone();
-                    for key in keys { presentation.capture_touch_mapping_key(key); }
-                    for button in buttons { presentation.capture_touch_mapping_mouse(button); }
+                    for key in keys { changed |= presentation.capture_touch_mapping_key(key); }
+                    for button in buttons { changed |= presentation.capture_touch_mapping_mouse(button); }
                     keyboard.keys.clear();
                     keyboard.mouse_buttons.clear();
                     keyboard.key_edges = Default::default();
@@ -106,6 +107,7 @@ pub(crate) fn collect_raw_input(
                     keyboard.modifiers = Default::default();
                 }
             }
+            changed
         });
     }
     if capture_active {
