@@ -118,9 +118,11 @@ impl UiPresentationRuntime {
 
     /// Installs the saved touch geometry and virtual input mappings from launcher settings.
     pub fn set_touch_layout(&mut self, layout: launcher::menu::settings_options::touch_layout::TouchLayout) {
-        self.screens.touch.saved = layout;
-        self.screens.touch.base_viewport = None;
-        self.screens.touch.editor_viewport = None;
+        if self.screens.touch.saved != layout {
+            self.screens.touch.saved = layout;
+            self.screens.touch.base_viewport = None;
+            self.screens.touch.editor_viewport = None;
+        }
     }
 
     /// The explicitly configured per-control virtual key and mouse bindings.
