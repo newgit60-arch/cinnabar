@@ -105,6 +105,20 @@ impl TouchControls {
     }
 }
 
+fn parse_swipe_capture_target(
+    target: &str,
+) -> Option<(&str, launcher::menu::settings_options::touch_layout::TouchSwipeDirection)> {
+    use launcher::menu::settings_options::touch_layout::TouchSwipeDirection as Direction;
+    let rest = target.strip_prefix("swipe:")?;
+    let (name, direction) = rest.rsplit_once(':')?;
+    let direction = match direction {
+        "up" => Direction::Up, "down" => Direction::Down,
+        "left" => Direction::Left, "right" => Direction::Right,
+        _ => return None,
+    };
+    Some((name, direction))
+}
+
 impl UiPresentationRuntime {
     /// Shows the gameplay touch controls; platforms without a touchscreen leave them off.
     pub fn enable_touch_controls(&mut self, enabled: bool) {
@@ -142,15 +156,43 @@ impl UiPresentationRuntime {
     /// Adds one captured HID key to the selected control. Returns true while capture owns input.
     pub fn capture_touch_mapping_key(&mut self, key: u16) -> bool {
         let state = &mut self.screens.touch;
-        let Some(name) = state.mapping_capture.clone() else { return false };
-        state.saved.capture_key(&name, key)
+        let Some(target) = state.mapping_capture.clone() else { return false };
+        if let Some((name, direction)) = parse_swipe_capture_target(&target) {
+            let mut entries = state.saved.swipe_bindings(name).to_vec();
+            let Some(entry) = entries.iter_mut().find(|entry| entry.direction == direction) else {
+                entries.push(launcher::menu::settings_options::touch_layout::TouchSwipeBinding {
+                    direction,
+                    binding: Default::default(),
+                });
+                return state.saved.set_swipe_bindings(name, entries);
+            };
+            if !entry.binding.keys.contains(&key) { entry.binding.keys.push(key); }
+            state.saved.set_swipe_bindings(name, entries)
+        } else {
+            state.saved.capture_key(&target, key)
+        }
     }
 
-    /// Adds one captured mouse button to the selected control. Returns true while capture owns input.
+    /// Adds one captured mouse button to the selected control or directional swipe.
     pub fn capture_touch_mapping_mouse(&mut self, button: u8) -> bool {
         let state = &mut self.screens.touch;
-        let Some(name) = state.mapping_capture.clone() else { return false };
-        state.saved.capture_mouse_button(&name, button)
+        let Some(target) = state.mapping_capture.clone() else { return false };
+        if let Some((name, direction)) = parse_swipe_capture_target(&target) {
+            let mut entries = state.saved.swipe_bindings(name).to_vec();
+            let Some(entry) = entries.iter_mut().find(|entry| entry.direction == direction) else {
+                entries.push(launcher::menu::settings_options::touch_layout::TouchSwipeBinding {
+                    direction,
+                    binding: launcher::menu::settings_options::touch_layout::TouchBinding {
+                        mouse_buttons: vec![button], ..Default::default()
+                    },
+                });
+                return state.saved.set_swipe_bindings(name, entries);
+            };
+            if !entry.binding.mouse_buttons.contains(&button) { entry.binding.mouse_buttons.push(button); }
+            state.saved.set_swipe_bindings(name, entries)
+        } else {
+            state.saved.capture_mouse_button(&target, button)
+        }
     }
 
     pub fn touch_mapping_capture_active(&self) -> bool {
