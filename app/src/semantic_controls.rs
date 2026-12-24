@@ -293,11 +293,18 @@ enum SemanticTouchTarget {
 
 /// This frame's touch control per held contact, contacts that lifted this frame, and the
 /// controls a finger newly pressed this frame.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct VirtualTouchBinding {
+    pub keys: Vec<u16>,
+    pub mouse_buttons: Vec<u8>,
+}
+
 #[derive(Resource, Debug, Default)]
 pub struct SemanticTouchTargets(
     HashMap<u64, SemanticTouchTarget>,
     Vec<TouchContact>,
     Vec<u16>,
+    HashMap<u16, VirtualTouchBinding>,
 );
 
 impl SemanticTouchTargets {
@@ -336,6 +343,27 @@ impl SemanticTouchTargets {
     /// Records a control a finger pressed this frame, for UI handlers keyed on press edges.
     pub(crate) fn press(&mut self, hit_id: u16) {
         self.2.push(hit_id);
+    }
+
+    /// Replaces the explicit virtual input map without disturbing active finger ownership.
+    pub(crate) fn set_virtual_bindings(
+        &mut self,
+        bindings: impl IntoIterator<Item = (u16, Vec<u16>, Vec<u8>)>,
+    ) {
+        let next = bindings
+            .into_iter()
+            .map(|(hit_id, keys, mouse_buttons)| {
+                (hit_id, VirtualTouchBinding { keys, mouse_buttons })
+            })
+            .collect::<HashMap<_, _>>();
+        if self.3 != next {
+            self.3 = next;
+        }
+    }
+
+    /// Explicit mapping for a touch control; absent entries use the built-in default.
+    pub(crate) fn virtual_binding(&self, hit_id: u16) -> Option<&VirtualTouchBinding> {
+        self.3.get(&hit_id)
     }
 
     /// Whether a finger pressed this control this frame, including a tap that already lifted.
