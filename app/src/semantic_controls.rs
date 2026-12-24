@@ -264,7 +264,8 @@ impl SemanticInputRuntime {
                 .iter()
                 .map(|touch| touch.activity_sequence)
                 .max()
-                .unwrap_or(0);
+                .unwrap_or(0)
+                .saturating_sub(1);
         }
     }
 }
