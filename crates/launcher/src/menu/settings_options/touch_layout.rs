@@ -510,10 +510,11 @@ impl TouchLayout {
             self.layers.clear();
         }
         self.active_layer = self.active_layer.min(self.layers.len().saturating_sub(1));
+        let custom_count = self.custom_buttons.len();
         let valid_control_name = |name: &str| {
             names.contains(name)
                 || name.strip_prefix("custom_").and_then(|slot| slot.parse::<usize>().ok())
-                    .is_some_and(|slot| slot < self.custom_buttons.len())
+                    .is_some_and(|slot| slot < custom_count)
                 || name.strip_prefix("mod_").and_then(|slot| slot.parse::<usize>().ok())
                     .is_some_and(|slot| slot < ui::mod_touch::MAX_PRESENTED_TOUCH_BUTTONS)
         };
