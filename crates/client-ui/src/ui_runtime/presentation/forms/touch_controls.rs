@@ -60,6 +60,8 @@ pub(in super::super) struct TouchControls {
     utilities_open: bool,
     debug_toggle_pending: bool,
     editor: Option<mod_ui::HudEditor>,
+    /// Control currently receiving raw keyboard and mouse capture.
+    mapping_capture: Option<String>,
     /// Geometry last installed in the editor, independent of ordinary HUD paints.
     editor_viewport: Option<([f32; 2], f32, ui::SafeArea)>,
     pub(super) saved: launcher::menu::settings_options::touch_layout::TouchLayout,
@@ -125,6 +127,38 @@ impl UiPresentationRuntime {
             self.screens.touch.base_viewport = None;
             self.screens.touch.editor_viewport = None;
         }
+    }
+
+    /// Starts capturing physical key and mouse presses for a named editor control.
+    pub fn begin_touch_mapping_capture(&mut self, name: &str) -> bool {
+        let state = &mut self.screens.touch;
+        if state.editor.is_none() || name.is_empty() || name.len() > 64 {
+            return false;
+        }
+        state.mapping_capture = Some(name.to_owned());
+        true
+    }
+
+    /// Adds one captured HID key to the selected control. Returns true while capture owns input.
+    pub fn capture_touch_mapping_key(&mut self, key: u16) -> bool {
+        let state = &mut self.screens.touch;
+        let Some(name) = state.mapping_capture.clone() else { return false };
+        state.saved.capture_key(&name, key)
+    }
+
+    /// Adds one captured mouse button to the selected control. Returns true while capture owns input.
+    pub fn capture_touch_mapping_mouse(&mut self, button: u8) -> bool {
+        let state = &mut self.screens.touch;
+        let Some(name) = state.mapping_capture.clone() else { return false };
+        state.saved.capture_mouse_button(&name, button)
+    }
+
+    pub fn touch_mapping_capture_active(&self) -> bool {
+        self.screens.touch.mapping_capture.is_some()
+    }
+
+    pub fn end_touch_mapping_capture(&mut self) -> bool {
+        self.screens.touch.mapping_capture.take().is_some()
     }
 
     /// The explicitly configured per-control virtual key and mouse bindings.
