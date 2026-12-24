@@ -429,7 +429,8 @@ fn route_virtual_touch_look(touches: &mut [TouchContact], targets: &SemanticTouc
 /// the full contact set means lifting one of two fingers holding the same control cannot release
 /// the key while the other finger still owns it.
 fn virtual_touch_keyboard_mouse(
-    touches: &[TouchContact],\n    targets: &SemanticTouchTargets,\n) -> Option<KeyboardMouseFrame> {
+    touches: &[TouchContact],
+    targets: &SemanticTouchTargets,\n) -> Option<KeyboardMouseFrame> {
     let mut keys = Vec::new();
     let mut mouse_buttons = Vec::new();
     for contact in touches {
