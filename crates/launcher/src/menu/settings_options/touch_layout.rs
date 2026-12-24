@@ -225,8 +225,6 @@ impl TouchLayout {
         });
         self.bindings.retain(|name, binding| {
             names.contains(name.as_str())
-                && !binding.keys.is_empty().then_some(()).is_none()
-                    .then_some(true).unwrap_or(false)
                 && binding.keys.len() <= 8
                 && binding.mouse_buttons.len() <= 8
                 && binding.keys.iter().all(|key| (0x04..=0xe7).contains(key))
@@ -328,11 +326,11 @@ mod tests {
         options.set_touch_layout(layout);
         let encoded = serde_json::to_value(&options).unwrap();
         assert_eq!(
-            encoded["touch_layout"]["jump"],
+            encoded["touch_layout"]["placements"]["jump"],
             serde_json::json!([2500, 5000, 1750])
         );
         assert_eq!(
-            encoded["touch_layout"]["sneak"],
+            encoded["touch_layout"]["placements"]["sneak"],
             serde_json::json!([2500, 5000])
         );
         let decoded = SettingsOptions::decode(&serde_json::to_vec(&options).unwrap()).unwrap();
@@ -351,7 +349,7 @@ mod tests {
         assert_eq!(layout.scale("chat"), 1.);
         assert_eq!(layout.scale("menu"), 1.);
         assert_eq!(
-            serde_json::to_value(layout).unwrap()["menu"],
+            serde_json::to_value(layout).unwrap()["placements"]["menu"],
             serde_json::json!([1, 2])
         );
     }
