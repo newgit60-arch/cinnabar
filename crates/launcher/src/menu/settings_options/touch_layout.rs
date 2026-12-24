@@ -294,10 +294,12 @@ impl TouchLayout {
 
     /// Assigns a control on the selected layer to switch to another valid layer.
     pub fn set_active_layer_switch(&mut self, control: Option<String>, target: Option<usize>) -> bool {
-        let Some(layer) = self.layers.get_mut(self.active_layer) else { return false };
+        let count = self.layers.len();
+        let active = self.active_layer;
         if control.as_ref().is_some_and(|name| name.is_empty() || name.len() > 64)
-            || target.is_some_and(|index| index >= self.layers.len() || index == self.active_layer)
+            || target.is_some_and(|index| index >= count || index == active)
         { return false; }
+        let Some(layer) = self.layers.get_mut(active) else { return false };
         layer.switch_control = control;
         layer.switch_to = target;
         true
