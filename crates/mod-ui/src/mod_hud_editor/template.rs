@@ -256,8 +256,9 @@ pub(super) fn catalog(
             actions.insert(insert_at + 5, ("layer_next", "Layer"));
             actions.insert(insert_at + 6, ("layer_add", "Layer +"));
             actions.insert(insert_at + 7, ("layer_delete", "Layer -"));
-            actions.insert(insert_at + 8, ("add_custom", "Add"));
-            actions.insert(insert_at + 9, ("delete_custom", "Delete"));
+            actions.insert(insert_at + 8, ("layer_switch", "Switch"));
+            actions.insert(insert_at + 9, ("add_custom", "Add"));
+            actions.insert(insert_at + 10, ("delete_custom", "Delete"));
         }
         let slot = 53_f64.min((viewport[0] - 8.).max(0.) / actions.len() as f64);
         let width = actions.len() as f64 * slot + 8.;
