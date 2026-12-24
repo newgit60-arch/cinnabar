@@ -491,9 +491,11 @@ mod tests {
         targets.set_virtual_bindings([(semantic_input::touch::SPRINT, vec![0xe0], vec![], true)]);
 
         targets.press(semantic_input::touch::SPRINT);
+        targets.press(semantic_input::touch::SPRINT);
         assert_eq!(
             targets.toggled_controls().collect::<Vec<_>>(),
-            [semantic_input::touch::SPRINT]
+            [semantic_input::touch::SPRINT],
+            "two fingers pressing the same toggle in one frame count as one tap"
         );
 
         targets.release_all();
