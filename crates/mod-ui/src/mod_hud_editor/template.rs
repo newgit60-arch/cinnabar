@@ -220,15 +220,15 @@ pub(super) fn catalog(
     if let Some(surface) = &hud.surface {
         controls.push(named(&format!("surface@{}", surface.screen), json!({})));
     } else {
-        let actions: &[(&str, &str)] = if hud.autosave {
-            &[
+        let mut actions: Vec<(&str, &str)> = if hud.autosave {
+            vec![
                 ("close", "Done"),
                 ("reset", "Reset"),
                 ("grid", "#grid_label"),
                 ("snap", "#snap_label"),
             ]
         } else if history_buttons {
-            &[
+            vec![
                 ("save", "Save"),
                 ("cancel", "Cancel"),
                 ("undo", "Undo"),
@@ -238,7 +238,7 @@ pub(super) fn catalog(
                 ("snap", "#snap_label"),
             ]
         } else {
-            &[
+            vec![
                 ("save", "Save"),
                 ("cancel", "Cancel"),
                 ("reset", "Reset"),
@@ -246,6 +246,11 @@ pub(super) fn catalog(
                 ("snap", "#snap_label"),
             ]
         };
+        if hud.scale_range.is_some() {
+            let insert_at = actions.len().saturating_sub(2);
+            actions.insert(insert_at, ("add_custom", "Add"));
+            actions.insert(insert_at + 1, ("delete_custom", "Delete"));
+        }
         let slot = 53_f64.min((viewport[0] - 8.).max(0.) / actions.len() as f64);
         let width = actions.len() as f64 * slot + 8.;
         let x = ((viewport[0] - width) * 0.5).max(0.);
