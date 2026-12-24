@@ -51,26 +51,33 @@ pub(crate) fn sample_input(
     // editor and must not leak through to gameplay or UI shortcuts.
     let mut captured_keys = Vec::new();
     let mut captured_mouse = Vec::new();
+    let mut capture_active = false;
     client_shell::ui_resources::update(&mut presentation, |presentation| {
-        if presentation.touch_mapping_capture_active()
-            && let Some(keyboard) = frame.keyboard_mouse.as_mut()
-        {
-            captured_keys.extend(keyboard.key_edges.pressed.iter().copied());
-            captured_mouse.extend(keyboard.mouse_edges.pressed.iter().copied());
-            for key in &captured_keys {
-                presentation.capture_touch_mapping_key(*key);
+        capture_active = presentation.touch_mapping_capture_active();
+        if capture_active {
+            if let Some(keyboard) = frame.keyboard_mouse.as_mut() {
+                captured_keys.extend(keyboard.key_edges.pressed.iter().copied());
+                captured_mouse.extend(keyboard.mouse_edges.pressed.iter().copied());
+                for key in &captured_keys {
+                    presentation.capture_touch_mapping_key(*key);
+                }
+                for button in &captured_mouse {
+                    presentation.capture_touch_mapping_mouse(*button);
+                }
+                // Capture owns the entire physical frame, including held keys, modifiers,
+                // mouse motion and release edges, until the user exits capture mode.
+                keyboard.keys.clear();
+                keyboard.mouse_buttons.clear();
+                keyboard.key_edges = Default::default();
+                keyboard.mouse_edges = Default::default();
+                keyboard.mouse_motion = [0.0; 2];
+                keyboard.modifiers = Default::default();
             }
-            for button in &captured_mouse {
-                presentation.capture_touch_mapping_mouse(*button);
-            }
-            keyboard.keys.retain(|key| !captured_keys.contains(key));
-            keyboard.key_edges.pressed.retain(|key| !captured_keys.contains(key));
-            keyboard.key_edges.released.retain(|key| !captured_keys.contains(key));
-            keyboard.mouse_buttons.retain(|button| !captured_mouse.contains(button));
-            keyboard.mouse_edges.pressed.retain(|button| !captured_mouse.contains(button));
-            keyboard.mouse_edges.released.retain(|button| !captured_mouse.contains(button));
         }
     });
+    if capture_active {
+        frame.desktop_events = None;
+    }
     let pressed = |control| match control {
         semantic_input::PhysicalControl::KeyboardUsage(key) => frame
             .keyboard_mouse
