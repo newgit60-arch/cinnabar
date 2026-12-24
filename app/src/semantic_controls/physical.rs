@@ -430,7 +430,8 @@ fn route_virtual_touch_look(touches: &mut [TouchContact], targets: &SemanticTouc
 /// the key while the other finger still owns it.
 fn virtual_touch_keyboard_mouse(
     touches: &[TouchContact],
-    targets: &SemanticTouchTargets,\n) -> Option<KeyboardMouseFrame> {
+    targets: &SemanticTouchTargets,
+) -> Option<KeyboardMouseFrame> {
     let mut keys = Vec::new();
     let mut mouse_buttons = Vec::new();
     for contact in touches {
