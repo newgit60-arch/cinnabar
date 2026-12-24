@@ -266,7 +266,7 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
         };
     }
 
-    let keyboard_mouse = (gates.keyboard_mouse && mode != Some(semantic_input::InputMode::Touch))
+    let mut keyboard_mouse = (gates.keyboard_mouse && mode != Some(semantic_input::InputMode::Touch))
         .then(|| {
             let mut keyboard_keys = keys
                 .get_pressed()
@@ -386,6 +386,37 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
             bounded_touches.ignored + bounded_contacts.ignored,
         )
     };
+    // Touch buttons are translated to ordinary HID keyboard/mouse state. A sentinel activity
+    // sequence lets the router keep Touch as the active mode while still evaluating these
+    // virtual desktop controls alongside the touch joystick and look contacts.
+    if mode == Some(semantic_input::InputMode::Touch) {
+        let mut keys = Vec::new();
+        let mut mouse_buttons = Vec::new();
+        for contact in &touches {
+            let Some(hit_id) = contact.hit_id else { continue };
+            if let Some(code) = touch_virtual_key(hit_id) {
+                keys.push(code);
+            }
+            if let Some(button) = touch_virtual_mouse_button(hit_id) {
+                mouse_buttons.push(button);
+            }
+        }
+        keys.sort_unstable();
+        keys.dedup();
+        mouse_buttons.sort_unstable();
+        mouse_buttons.dedup();
+        if !keys.is_empty() || !mouse_buttons.is_empty() {
+            keyboard_mouse = Some(KeyboardMouseFrame {
+                activity_sequence: u64::MAX,
+                keys,
+                mouse_buttons,
+                key_edges: ButtonEdges::default(),
+                mouse_edges: ButtonEdges::default(),
+                mouse_motion: [0.0; 2],
+                modifiers: ModifierChord::default(),
+            });
+        }
+    }
     let touch_presses = routed_touch_presses(touch_targets.pressed_controls(), &holding, &touches);
     TranslatedDeviceFrame {
         frame: DeviceFrame {
@@ -401,6 +432,42 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
 }
 
 use client_shell::physical_input::{TRANSLATED_GAMEPAD_BUTTONS, keyboard_usage, mouse_button_code};
+
+
+/// Default Zalith-style touch button mappings, expressed as USB HID usages so the
+/// player's normal Minecraft key bindings remain authoritative.
+fn touch_virtual_key(hit_id: u16) -> Option<u16> {
+    use semantic_input::touch;
+    match hit_id {
+        touch::JUMP => Some(0x2c),             // Space
+        touch::SNEAK => Some(0xe1),            // Left Shift
+        touch::SPRINT => Some(0xe0),           // Left Control
+        touch::PERSPECTIVE => Some(0x3e),      // F5
+        touch::HOTBAR_1..=touch::HOTBAR_9 => Some(0x1e + hit_id - touch::HOTBAR_1),
+        touch::INVENTORY => Some(0x08),        // E
+        touch::CHAT => Some(0x17),             // T
+        touch::MENU | touch::BACK => Some(0x29), // Escape
+        touch::UI_UP => Some(0x52),
+        touch::UI_DOWN => Some(0x51),
+        touch::UI_LEFT => Some(0x50),
+        touch::UI_RIGHT => Some(0x4f),
+        touch::UI_ACCEPT => Some(0x28),        // Enter
+        touch::UI_CANCEL => Some(0x29),        // Escape
+        touch::UI_TAB_NEXT => Some(0x2b),      // Tab
+        touch::UI_TAB_PREVIOUS => Some(0x2b),  // Tab
+        _ => None,
+    }
+}
+
+/// Vanilla attack/use are mouse buttons, not calls into custom combat code.
+fn touch_virtual_mouse_button(hit_id: u16) -> Option<u8> {
+    use semantic_input::touch;
+    match hit_id {
+        touch::ATTACK => Some(1),
+        touch::USE => Some(2),
+        _ => None,
+    }
+}
 
 fn gamepad_button_codes(gamepad: &Gamepad) -> Vec<u8> {
     let mut buttons = TRANSLATED_GAMEPAD_BUTTONS
