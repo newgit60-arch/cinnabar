@@ -375,4 +375,43 @@ mod tests {
             None
         );
     }
+
+    #[test]
+    fn virtual_button_bindings_round_trip_and_validate_hid_codes() {
+        let mut layout = TouchLayout::default();
+        layout.set_binding(
+            "attack",
+            TouchBinding {
+                keys: vec![0x04, 0x04],
+                mouse_buttons: vec![1, 3, 3],
+            },
+        );
+        layout.set_binding(
+            "use",
+            TouchBinding {
+                keys: vec![0x03],
+                mouse_buttons: Vec::new(),
+            },
+        );
+        assert_eq!(
+            layout.binding("attack"),
+            Some(&TouchBinding {
+                keys: vec![0x04],
+                mouse_buttons: vec![1, 3],
+            })
+        );
+        assert_eq!(layout.binding("use"), None);
+
+        let mut options = SettingsOptions::default();
+        options.set_touch_layout(layout);
+        let decoded = SettingsOptions::decode(&serde_json::to_vec(&options).unwrap()).unwrap();
+        assert_eq!(
+            decoded.touch_layout().binding("attack"),
+            Some(&TouchBinding {
+                keys: vec![0x04],
+                mouse_buttons: vec![1, 3],
+            })
+        );
+    }
+
 }
