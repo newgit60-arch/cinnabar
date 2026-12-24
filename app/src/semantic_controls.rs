@@ -357,6 +357,11 @@ impl SemanticTouchTargets {
         self.4.iter().copied()
     }
 
+    /// Clears latched virtual inputs when touch authority is lost or another input mode takes over.
+    pub(crate) fn clear_virtual_toggles(&mut self) {
+        self.4.clear();
+    }
+
     /// Replaces the explicit virtual input map without disturbing active finger ownership.
     pub(crate) fn set_virtual_bindings(
         &mut self,
