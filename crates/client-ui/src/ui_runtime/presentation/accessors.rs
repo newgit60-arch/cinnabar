@@ -36,6 +36,9 @@ impl UiPresentationRuntime {
         {
             changed = self.close_touch_editor();
         }
+        if let Some(incoming) = view.as_ref() {
+            self.set_touch_layout(incoming.settings_options.touch_layout().clone());
+        }
         let Some(mut incoming) = view else {
             return self.menu.menu_view.take().is_some() || changed;
         };
