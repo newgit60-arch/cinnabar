@@ -344,11 +344,13 @@ impl SemanticTouchTargets {
 
     /// Records a control a finger pressed this frame, for UI handlers keyed on press edges.
     pub(crate) fn press(&mut self, hit_id: u16) {
+        let first_press_this_frame = !self.2.contains(&hit_id);
         self.2.push(hit_id);
-        if self.3.get(&hit_id).is_some_and(|binding| binding.toggle) {
-            if !self.4.insert(hit_id) {
-                self.4.remove(&hit_id);
-            }
+        if first_press_this_frame
+            && self.3.get(&hit_id).is_some_and(|binding| binding.toggle)
+            && !self.4.insert(hit_id)
+        {
+            self.4.remove(&hit_id);
         }
     }
 
