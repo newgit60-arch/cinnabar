@@ -163,7 +163,12 @@ impl UiPresentationRuntime {
                 "ui_cancel" => touch::UI_CANCEL,
                 "ui_tab_next" => touch::UI_TAB_NEXT,
                 "ui_tab_previous" => touch::UI_TAB_PREVIOUS,
-                _ => return None,
+                _ => {
+                    let slot = self.screens.touch.mod_buttons.iter().position(|button| {
+                        ui::mod_touch::placement_name(&button.id) == name
+                    })?;
+                    touch::mod_button(slot)?
+                }
             };
             Some((hit_id, binding.keys.clone(), binding.mouse_buttons.clone()))
         }).collect()
