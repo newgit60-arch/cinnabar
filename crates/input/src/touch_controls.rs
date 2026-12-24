@@ -181,8 +181,14 @@ impl TouchControlState {
         contact.region.is_some()
     }
 
+    /// Cancels a contact without completing a tap or recognizing a swipe.
     pub fn release(&mut self, contact_id: u64) {
-        let _ = self.end(contact_id);
+        if let Some(index) = self.contacts.iter().position(|contact| contact.contact_id == contact_id) {
+            let contact = self.contacts.remove(index);
+            if contact.region.is_some_and(|region| region.hit_id == touch::LOOK_SURFACE) {
+                self.reset_button_look();
+            }
+        }
     }
 
     /// Drops every finger and pending look motion, as on focus or input-context loss.
@@ -358,6 +364,15 @@ mod swipe_tests {
         assert!(state.begin(1, [0.5, 0.5], 1, Some(action_region(touch::ATTACK))));
         assert!(state.move_to(1, [0.51, 0.5], 2));
         assert!(state.end(1).is_some());
+        assert!(state.take_swipes().is_empty());
+    }
+
+    #[test]
+    fn cancelled_contact_does_not_dispatch_a_swipe() {
+        let mut state = TouchControlState::default();
+        assert!(state.begin(1, [0.5, 0.8], 1, Some(action_region(touch::JUMP))));
+        state.move_to(1, [0.5, 0.2], 2);
+        state.release(1);
         assert!(state.take_swipes().is_empty());
     }
 
