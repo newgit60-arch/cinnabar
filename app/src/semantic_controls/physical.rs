@@ -256,6 +256,7 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
     let gates = input_source_gates(focused, captured);
     if !gates.controllers_and_touch {
         touch_targets.release_all();
+        touch_targets.clear_virtual_toggles();
         return TranslatedDeviceFrame {
             frame: DeviceFrame {
                 window_focus_lost: true,
@@ -349,6 +350,7 @@ fn translate_device_frame(inputs: SemanticPhysicalInputs) -> TranslatedDeviceFra
     let mut holding = Vec::new();
     let (touches, ignored_touches) = if mode == Some(semantic_input::InputMode::KeyboardMouse) {
         touch_targets.release_all();
+        touch_targets.clear_virtual_toggles();
         (Vec::new(), 0)
     } else {
         let width = window.width().max(1.0);
