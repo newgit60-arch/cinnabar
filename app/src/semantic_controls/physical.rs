@@ -81,6 +81,23 @@ pub(crate) fn collect_raw_input(
 ) {
     let mode = inputs.effective_mode.as_ref().map(|m| m.0);
     let ordered = ordered::collect(&inputs, events.as_deref(), &mut cursor);
+    // Read raw just-pressed devices before cursor/focus gates can suppress keyboard input.
+    let mut capture_active = false;
+    if let Some(presentation) = presentation.as_mut() {
+        client_shell::ui_resources::update(presentation, |presentation| {
+            capture_active = presentation.touch_mapping_capture_active();
+            let mut changed = false;
+            if capture_active {
+                for key in inputs.keys.get_just_pressed().filter_map(|key| keyboard_usage(*key)) {
+                    changed |= presentation.capture_touch_mapping_key(key);
+                }
+                for button in inputs.mouse_buttons.get_just_pressed().filter_map(|button| mouse_button_code(*button)) {
+                    changed |= presentation.capture_touch_mapping_mouse(button);
+                }
+            }
+            changed
+        });
+    }
     let mut translated = translate_device_frame(inputs);
     if let Some((events, lost)) = ordered {
         translated.frame.window_focus_lost |= lost;
@@ -88,29 +105,8 @@ pub(crate) fn collect_raw_input(
             translated.frame.desktop_events = Some(events);
         }
     }
-    let mut capture_active = false;
-    if let Some(presentation) = presentation.as_mut() {
-        client_shell::ui_resources::update(presentation, |presentation| {
-            capture_active = presentation.touch_mapping_capture_active();
-            let mut changed = false;
-            if capture_active {
-                if let Some(keyboard) = translated.frame.keyboard_mouse.as_mut() {
-                    let keys = keyboard.key_edges.pressed.clone();
-                    let buttons = keyboard.mouse_edges.pressed.clone();
-                    for key in keys { changed |= presentation.capture_touch_mapping_key(key); }
-                    for button in buttons { changed |= presentation.capture_touch_mapping_mouse(button); }
-                    keyboard.keys.clear();
-                    keyboard.mouse_buttons.clear();
-                    keyboard.key_edges = Default::default();
-                    keyboard.mouse_edges = Default::default();
-                    keyboard.mouse_motion = [0.0; 2];
-                    keyboard.modifiers = Default::default();
-                }
-            }
-            changed
-        });
-    }
     if capture_active {
+        translated.frame.keyboard_mouse = None;
         translated.frame.desktop_events = None;
     }
     let gated = translated.frame.window_focus_lost;
