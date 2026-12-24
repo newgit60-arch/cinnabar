@@ -821,9 +821,26 @@ fn shared_touch_button_stays_held_until_its_last_finger_lifts() {
         delta: [0.0, 0.0],
         hit_id: Some(touch::ATTACK),
     };
-    let both = virtual_touch_keyboard_mouse(&[contact(1), contact(2)]).unwrap();
+    let both = virtual_touch_keyboard_mouse(&[contact(1), contact(2)], &SemanticTouchTargets::default()).unwrap();
     assert_eq!(both.mouse_buttons, [1]);
-    let one_left = virtual_touch_keyboard_mouse(&[contact(2)]).unwrap();
+    let one_left = virtual_touch_keyboard_mouse(&[contact(2)], &SemanticTouchTargets::default()).unwrap();
     assert_eq!(one_left.mouse_buttons, [1]);
-    assert!(virtual_touch_keyboard_mouse(&[]).is_none());
+    assert!(virtual_touch_keyboard_mouse(&[], &SemanticTouchTargets::default()).is_none());
+}
+
+#[test]
+fn saved_touch_mapping_overrides_the_default_button_action() {
+    use semantic_input::touch;
+    let mut targets = SemanticTouchTargets::default();
+    targets.set_virtual_bindings([(touch::ATTACK, vec![0x04], vec![3])]);
+    let contact = TouchContact {
+        contact_id: 7,
+        activity_sequence: 1,
+        position: [0.5, 0.5],
+        delta: [0.0, 0.0],
+        hit_id: Some(touch::ATTACK),
+    };
+    let frame = virtual_touch_keyboard_mouse(&[contact], &targets).unwrap();
+    assert_eq!(frame.keys, [0x04]);
+    assert_eq!(frame.mouse_buttons, [3]);
 }
