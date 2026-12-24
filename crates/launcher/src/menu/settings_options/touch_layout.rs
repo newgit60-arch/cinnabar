@@ -443,6 +443,31 @@ mod tests {
     }
 
     #[test]
+    fn custom_touch_buttons_and_their_bindings_round_trip_and_compact_on_remove() {
+        let mut layout = TouchLayout::default();
+        assert_eq!(layout.add_custom_button("Attack"), Some(0));
+        assert_eq!(layout.add_custom_button("Jump"), Some(1));
+        layout.set("custom_1", [0.3, 0.7]);
+        layout.set_binding("custom_1", TouchBinding {
+            keys: vec![0x04],
+            mouse_buttons: vec![1],
+            toggle: true,
+        });
+        let mut options = SettingsOptions::default();
+        options.set_touch_layout(layout);
+        let decoded = SettingsOptions::decode(&serde_json::to_vec(&options).unwrap()).unwrap();
+        let mut restored = decoded.touch_layout().clone();
+        assert_eq!(restored.custom_buttons().len(), 2);
+        assert_eq!(restored.custom_buttons()[1].label, "Jump");
+        assert_eq!(restored.position("custom_1"), Some([0.3, 0.7]));
+        assert!(restored.binding("custom_1").unwrap().toggle);
+        assert!(restored.remove_custom_button(0));
+        assert_eq!(restored.custom_buttons()[0].label, "Jump");
+        assert_eq!(restored.position("custom_0"), Some([0.3, 0.7]));
+        assert!(restored.binding("custom_0").unwrap().toggle);
+    }
+
+    #[test]
     fn toggle_binding_round_trips_and_defaults_off_for_legacy_data() {
         let mut layout = TouchLayout::default();
         layout.set_binding(
