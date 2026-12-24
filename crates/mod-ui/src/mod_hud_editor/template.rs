@@ -248,8 +248,9 @@ pub(super) fn catalog(
         };
         if hud.scale_range.is_some() {
             let insert_at = actions.len().saturating_sub(2);
-            actions.insert(insert_at, ("add_custom", "Add"));
-            actions.insert(insert_at + 1, ("delete_custom", "Delete"));
+            actions.insert(insert_at, ("bind", "Bind"));
+            actions.insert(insert_at + 1, ("add_custom", "Add"));
+            actions.insert(insert_at + 2, ("delete_custom", "Delete"));
         }
         let slot = 53_f64.min((viewport[0] - 8.).max(0.) / actions.len() as f64);
         let width = actions.len() as f64 * slot + 8.;
