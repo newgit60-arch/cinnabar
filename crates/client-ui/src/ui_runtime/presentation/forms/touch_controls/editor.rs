@@ -260,13 +260,13 @@ impl UiPresentationRuntime {
         editor.draft().cards.iter().position(|card| card.id == name)
     }
     /// Current editor action, used to defer toolbar taps until the owning finger releases.
-    pub fn touch_editor_action_at(&self, at: [f32; 2]) -> Option<String> {
-        self.screens
-            .touch
-            .editor
-            .as_ref()?
-            .action_at(at)
-            .map(str::to_owned)
+    pub fn touch_editor_action_at(&mut self, at: [f32; 2]) -> Option<String> {
+        let action = self.screens.touch.editor.as_ref()?.action_at(at)?.to_owned();
+        if action == "hud.bind" {
+            let name = self.screens.touch.editor.as_ref()?.selected_card_id()?.to_owned();
+            self.screens.touch.mapping_capture = Some(name);
+        }
+        Some(action)
     }
     /// Routes a single captured pointer in window-logical coordinates.
     pub fn touch_editor_pointer(&mut self, at: [f32; 2], pressed: bool, held: bool) {
