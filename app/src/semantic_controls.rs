@@ -377,6 +377,8 @@ impl SemanticTouchTargets {
             .collect::<HashMap<_, _>>();
         if self.3 != next {
             self.3 = next;
+            self.4
+                .retain(|hit_id| self.3.get(hit_id).is_some_and(|binding| binding.toggle));
         }
     }
 
