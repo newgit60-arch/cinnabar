@@ -344,7 +344,8 @@ impl TouchLayout {
         if name.is_empty() || name.len() > 64 || bindings.len() > 4 { return false; }
         bindings.sort_by_key(|entry| entry.direction);
         if bindings.windows(2).any(|pair| pair[0].direction == pair[1].direction) { return false; }
-        if bindings.iter().any(|entry| entry.binding.keys.len() > 8
+        if bindings.iter().any(|entry| entry.binding.toggle
+            || entry.binding.keys.len() > 8
             || entry.binding.mouse_buttons.len() > 8
             || entry.binding.keys.iter().any(|key| !(0x04..=0xe7).contains(key))
             || entry.binding.mouse_buttons.iter().any(|button| !(1..=8).contains(button))
@@ -537,7 +538,7 @@ impl TouchLayout {
         self.swipe_bindings.retain(|name, entries| valid_control_name(name) && entries.len() <= 4 && {
             entries.sort_by_key(|entry| entry.direction);
             !entries.windows(2).any(|pair| pair[0].direction == pair[1].direction)
-                && entries.iter().all(|entry| entry.binding.keys.len() <= 8 && entry.binding.mouse_buttons.len() <= 8
+                && entries.iter().all(|entry| !entry.binding.toggle && entry.binding.keys.len() <= 8 && entry.binding.mouse_buttons.len() <= 8
                     && entry.binding.keys.iter().all(|key| (0x04..=0xe7).contains(key))
                     && entry.binding.mouse_buttons.iter().all(|button| (1..=8).contains(button))
                     && (!entry.binding.keys.is_empty() || !entry.binding.mouse_buttons.is_empty()))
