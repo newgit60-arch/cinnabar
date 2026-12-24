@@ -224,8 +224,7 @@ impl TouchLayout {
             known && placement.position.iter().all(|v| f32::from(*v) <= UNITS)
         });
         self.bindings.retain(|name, binding| {
-            (names.contains(name.as_str()) || ui::mod_touch::is_placement_name(name))
-                && binding.keys.len() <= 8
+            names.contains(name.as_str()) && binding.keys.len() <= 8
                 && binding.mouse_buttons.len() <= 8
                 && binding.keys.iter().all(|key| (0x04..=0xe7).contains(key))
                 && binding.mouse_buttons.iter().all(|button| (1..=8).contains(button))
@@ -413,26 +412,6 @@ mod tests {
             })
         );
 
-        // Mod touch buttons use stable placement names, so their mappings survive
-        // unloading/reordering the owning mod and are restored when the button returns.
-        let mut layout = TouchLayout::default();
-        layout.set_binding(
-            "mod-client-menu",
-            TouchBinding {
-                keys: vec![0x29],
-                mouse_buttons: vec![1],
-            },
-        );
-        let mut options = SettingsOptions::default();
-        options.set_touch_layout(layout);
-        let decoded = SettingsOptions::decode(&serde_json::to_vec(&options).unwrap()).unwrap();
-        assert_eq!(
-            decoded.touch_layout().binding("mod-client-menu"),
-            Some(&TouchBinding {
-                keys: vec![0x29],
-                mouse_buttons: vec![1],
-            })
-        );
     }
 
 }
