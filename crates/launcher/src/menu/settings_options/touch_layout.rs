@@ -510,7 +510,24 @@ impl TouchLayout {
             self.layers.clear();
         }
         self.active_layer = self.active_layer.min(self.layers.len().saturating_sub(1));
-        self.swipe_bindings.retain(|name, entries| !name.is_empty() && entries.len() <= 4 && {
+        let valid_control_name = |name: &str| {
+            names.contains(name)
+                || name.strip_prefix("custom_").and_then(|slot| slot.parse::<usize>().ok())
+                    .is_some_and(|slot| slot < self.custom_buttons.len())
+                || name.strip_prefix("mod_").and_then(|slot| slot.parse::<usize>().ok())
+                    .is_some_and(|slot| slot < ui::mod_touch::MAX_PRESENTED_TOUCH_BUTTONS)
+        };
+        let layer_count = self.layers.len();
+        for layer in &mut self.layers {
+            layer.visible_controls.retain(|name| valid_control_name(name));
+            if layer.switch_control.as_deref().is_some_and(|name| !valid_control_name(name))
+                || layer.switch_to.is_some_and(|target| target >= layer_count)
+            {
+                layer.switch_control = None;
+                layer.switch_to = None;
+            }
+        }
+        self.swipe_bindings.retain(|name, entries| valid_control_name(name) && entries.len() <= 4 && {
             entries.sort_by_key(|entry| entry.direction);
             !entries.windows(2).any(|pair| pair[0].direction == pair[1].direction)
                 && entries.iter().all(|entry| entry.binding.keys.len() <= 8 && entry.binding.mouse_buttons.len() <= 8
@@ -519,7 +536,7 @@ impl TouchLayout {
                     && (!entry.binding.keys.is_empty() || !entry.binding.mouse_buttons.is_empty()))
         });
         self.bindings.retain(|name, binding| {
-            (names.contains(name.as_str()) || name.strip_prefix("custom_").and_then(|v| v.parse::<usize>().ok()).is_some_and(|slot| slot < self.custom_buttons.len())) && binding.keys.len() <= 8
+            valid_control_name(name) && binding.keys.len() <= 8
                 && binding.mouse_buttons.len() <= 8
                 && binding.keys.iter().all(|key| (0x04..=0xe7).contains(key))
                 && binding.mouse_buttons.iter().all(|button| (1..=8).contains(button))
