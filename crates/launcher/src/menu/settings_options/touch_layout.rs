@@ -17,7 +17,6 @@ const MAX_MOD_PLACEMENTS: usize = 64;
 pub struct TouchLayout {
     placements: BTreeMap<String, Placement>,
     bindings: BTreeMap<String, TouchBinding>,
-    #[serde(default)]
     custom_buttons: Vec<CustomTouchButton>,
 }
 
@@ -65,6 +64,7 @@ impl Serialize for TouchLayout {
         struct Stored<'a> {
             placements: &'a BTreeMap<String, Placement>,
             bindings: &'a BTreeMap<String, TouchBinding>,
+            custom_buttons: &'a [CustomTouchButton],
         }
         Stored {
             placements: &self.placements,
@@ -286,9 +286,6 @@ impl TouchLayout {
                 .filter(|&scale| valid_scale(scale) && f32::from(scale) != SCALE_UNITS);
             known && placement.position.iter().all(|v| f32::from(*v) <= UNITS)
         });
-        for slot in 0..self.custom_buttons.len().min(22) {
-            names.insert(Box::leak(format!("custom_{slot}").into_boxed_str()) as &str);
-        }
         self.custom_buttons.truncate(22);
         self.bindings.retain(|name, binding| {
             (names.contains(name.as_str()) || name.strip_prefix("custom_").and_then(|v| v.parse::<usize>().ok()).is_some_and(|slot| slot < self.custom_buttons.len())) && binding.keys.len() <= 8
