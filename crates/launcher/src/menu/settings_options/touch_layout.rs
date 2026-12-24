@@ -510,6 +510,12 @@ impl TouchLayout {
             self.layers.clear();
         }
         self.active_layer = self.active_layer.min(self.layers.len().saturating_sub(1));
+        for layer in &mut self.layers {
+            layer.name = layer.name.trim().to_owned();
+            layer.visible_controls.sort();
+            layer.visible_controls.dedup();
+            layer.visible_controls.truncate(64);
+        }
         let custom_count = self.custom_buttons.len();
         let valid_control_name = |name: &str| {
             names.contains(name)
