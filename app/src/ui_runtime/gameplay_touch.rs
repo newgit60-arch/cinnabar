@@ -212,6 +212,7 @@ pub(crate) fn drive_gameplay_touch_targets(
         world_touches.forget();
         return;
     };
+    targets.set_virtual_bindings(presentation.touch_virtual_bindings());
     let gameplay = match (player.as_deref(), windows.single()) {
         (Some(player), Ok(window)) => (window.focused
             && !ui.ui_focused(player)
